@@ -42,7 +42,8 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: "17"
+          # Lint de Android requiere JDK 21 (usa List.removeLast()).
+          java-version: "21"
           cache: gradle
       - uses: subosito/flutter-action@v2
         with:
