@@ -90,8 +90,14 @@ uvicorn app.main:app --host 0.0.0.0 --port 8000
   `hada-dent-apk` con `HaDaDent.apk` (pestaña *Actions* → ejecución → *Artifacts*). Descárgalo,
   descomprímelo e instálalo permitiendo "instalar apps desconocidas". También puedes compilarlo en
   tu PC con `flutter build apk --release`.
-- **iPhone/iPad**: abre la versión web (Firebase Hosting gratuito o tu PC) y usa *Compartir →
-  Agregar a pantalla de inicio*. Funciona sin conexión una vez cargada.
+- **iPhone/iPad**: abre la versión web y usa *Compartir → Agregar a pantalla de inicio*. Funciona
+  sin conexión una vez cargada.
+- **Versión web gratis en GitHub Pages**: activa una sola vez *Settings → Pages → Source:
+  GitHub Actions* en el repositorio. Desde entonces cada cambio se publica solo en
+  `https://dandelva.github.io/Hada-Dent/` (flujo `.github/workflows/pages.yml`). Es gratis porque
+  el repositorio es público; la página solo contiene la app, tus datos se quedan en tu dispositivo.
+  Para usar Google ahí, agrega `https://dandelva.github.io` en los orígenes de JavaScript
+  autorizados (ver `docs/INSTALL.md`).
 - **Computadora**: `flutter build windows|macos|linux` o la versión web.
 
 ## Firma del APK (para que las actualizaciones no borren tus datos)

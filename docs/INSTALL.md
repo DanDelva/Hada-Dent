@@ -149,7 +149,8 @@ SDK de Firebase ni `google-services.json`. Disponible en **Android** y en la **w
    - Para obtener la huella de otra clave: `keytool -list -v -storetype PKCS12 -keystore tu.p12`.
 5. **Web** — en Google Cloud Console (*APIs y servicios → Credenciales*), abre el cliente
    *Web client (auto created by Google Service)* y en **Orígenes de JavaScript autorizados**
-   agrega `https://<proyecto>.web.app` y `https://<proyecto>.firebaseapp.com` (y
+   agrega `https://<proyecto>.web.app`, `https://<proyecto>.firebaseapp.com`,
+   `https://dandelva.github.io` si usas GitHub Pages (y
    `http://localhost:<puerto>` si pruebas en local). En la web el botón es el oficial de Google.
 
 Si el Client ID pertenece a otro proyecto, agrégalo en el proveedor Google de Firebase en
