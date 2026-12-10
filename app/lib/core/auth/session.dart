@@ -106,7 +106,8 @@ String firebaseErrorEs(String code) => switch (code.split(' ').first) {
       'INVALID_EMAIL' => 'Correo no válido.',
       'TOO_MANY_ATTEMPTS_TRY_LATER' => 'Demasiados intentos. Intenta más tarde.',
       'USER_DISABLED' => 'La cuenta está deshabilitada.',
-      'OPERATION_NOT_ALLOWED' => 'Habilita el proveedor Email/Password en la consola de Firebase.',
+      'OPERATION_NOT_ALLOWED' => 'Habilita ese proveedor (Email/Password o Google) en Firebase → Authentication.',
+      'INVALID_IDP_RESPONSE' => 'Firebase no aceptó la cuenta de Google: revisa que el Client ID web sea del mismo proyecto.',
       'API_KEY_INVALID' || 'INVALID_API_KEY' => 'La API key de Firebase no es válida.',
       _ => 'Error de autenticación ($code).',
     };
@@ -169,6 +170,40 @@ class AuthService {
         refreshToken: d['refreshToken'] as String,
         expiresAt: DateTime.now().add(Duration(seconds: int.parse('${d['expiresIn']}'))),
       );
+    } on DioException catch (e) {
+      throw AuthException(_firebaseMessage(e));
+    }
+  }
+
+  /// Intercambia el ID token de Google por una sesión de Firebase (REST, plan Spark).
+  Future<CloudSession> signInWithGoogleIdToken(String idToken) async {
+    final cfg = _settings();
+    if (!cfg.hasFirebase) throw AuthException('Configura API key y Project ID de Firebase en Ajustes.');
+    try {
+      final r = await _dio.post<Map<String, dynamic>>(
+        'https://identitytoolkit.googleapis.com/v1/accounts:signInWithIdp',
+        queryParameters: {'key': cfg.firebaseApiKey.trim()},
+        data: {
+          'postBody': Uri(queryParameters: {'id_token': idToken, 'providerId': 'google.com'}).query,
+          'requestUri': 'http://localhost',
+          'returnIdpCredential': true,
+          'returnSecureToken': true,
+        },
+      );
+      final d = r.data!;
+      if (d['needConfirmation'] == true || d['idToken'] == null) {
+        throw AuthException('Ese correo ya tiene una cuenta con contraseña. Inicia sesión con correo y contraseña.');
+      }
+      final s = CloudSession(
+        provider: SyncProvider.firebase,
+        userId: d['localId'] as String,
+        email: (d['email'] as String?) ?? '',
+        token: d['idToken'] as String,
+        refreshToken: d['refreshToken'] as String,
+        expiresAt: DateTime.now().add(Duration(seconds: int.parse('${d['expiresIn']}'))),
+      );
+      await _save(s);
+      return s;
     } on DioException catch (e) {
       throw AuthException(_firebaseMessage(e));
     }
@@ -272,6 +307,10 @@ class SessionNotifier extends AsyncNotifier<CloudSession?> {
   Future<void> signIn(SyncProvider p, String email, String password, {bool register = false, String? name}) async {
     final s = await ref.read(authServiceProvider).signIn(p, email, password, register: register, name: name);
     state = AsyncData(s);
+  }
+
+  Future<void> signInWithGoogleIdToken(String idToken) async {
+    state = AsyncData(await ref.read(authServiceProvider).signInWithGoogleIdToken(idToken));
   }
 
   Future<void> signOut() async {

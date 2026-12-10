@@ -4,10 +4,12 @@ import 'dart:convert';
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hada_dent/app/router.dart';
 import 'package:hada_dent/app/theme.dart';
 import 'package:hada_dent/core/widgets/common.dart';
+import 'package:hada_dent/core/auth/google_auth.dart';
 import 'package:hada_dent/core/auth/session.dart';
 import 'package:hada_dent/core/db/database.dart';
 import 'package:hada_dent/core/providers.dart';
@@ -26,16 +28,11 @@ void main() {
     WidgetTester tester, {
     bool onboarded = true,
     Size size = const Size(1280, 900),
+    AppSettings settings = const AppSettings(onboarded: true, userName: 'Ana López', aiEnabled: true),
+    List<dynamic> overrides = const [],
   }) async {
     SharedPreferences.setMockInitialValues({
-      if (onboarded)
-        'hada_settings_v1': jsonEncode(
-          const AppSettings(
-            onboarded: true,
-            userName: 'Ana López',
-            aiEnabled: true,
-          ).toJson(),
-        ),
+      if (onboarded) 'hada_settings_v1': jsonEncode(settings.toJson()),
     });
     final prefs = await SharedPreferences.getInstance();
     final db = AppDatabase(NativeDatabase.memory());
@@ -45,6 +42,7 @@ void main() {
         databaseProvider.overrideWithValue(db),
         deviceIdProvider.overrideWithValue('test-device'),
         secretStoreProvider.overrideWithValue(MemorySecretStore()),
+        ...overrides.cast(),
       ],
     );
     await tester.runAsync(() => seedInitialData(c.read(storeProvider)));
@@ -185,5 +183,87 @@ void main() {
       expect(find.byType(TextField), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
+  }
+
+  testWidgets('Continuar con Google inicia sesión en Firebase con el ID token', (tester) async {
+    final google = _FakeGoogleAuth();
+    // Al iniciar sesión arranca la sincronización, que escucha la conectividad.
+    final m = tester.binding.defaultBinaryMessenger;
+    m.setMockStreamHandler(const EventChannel('dev.fluttercommunity.plus/connectivity_status'),
+        MockStreamHandler.inline(onListen: (_, _) {}));
+    m.setMockMethodCallHandler(const MethodChannel('dev.fluttercommunity.plus/connectivity'), (_) async => ['none']);
+    addTearDown(() {
+      m.setMockStreamHandler(const EventChannel('dev.fluttercommunity.plus/connectivity_status'), null);
+      m.setMockMethodCallHandler(const MethodChannel('dev.fluttercommunity.plus/connectivity'), null);
+    });
+    final (c, db) = await boot(
+      tester,
+      size: const Size(390, 1400),
+      settings: const AppSettings(
+        onboarded: true,
+        userName: 'Ana López',
+        syncProvider: SyncProvider.firebase,
+        firebaseApiKey: 'clave-web',
+        firebaseProjectId: 'hada-dent-demo',
+        googleClientId: '123-abc.apps.googleusercontent.com',
+      ),
+      overrides: [
+        googleAuthProvider.overrideWithValue(google),
+        authServiceProvider.overrideWith((ref) => _FakeAuthService(ref.watch(secretStoreProvider), () => ref.read(settingsProvider))),
+      ],
+    );
+    c.read(routerProvider).go('/profile/account');
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('Continuar con Google'), findsOneWidget);
+    await tester.ensureVisible(find.text('Continuar con Google'));
+    await tester.tap(find.text('Continuar con Google'));
+    for (var i = 0; i < 5; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(google.initializedWith, '123-abc.apps.googleusercontent.com');
+    expect(find.text('ana@gmail.com'), findsOneWidget);
+    expect(c.read(sessionProvider).value?.userId, 'uid-google');
+    await close(tester, c, db);
+  });
+
+  testWidgets('sin Client ID, Google explica qué falta en vez de un botón inerte', (tester) async {
+    final (c, db) = await boot(
+      tester,
+      settings: const AppSettings(onboarded: true, userName: 'Ana', syncProvider: SyncProvider.firebase),
+    );
+    c.read(routerProvider).go('/profile/account');
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('Continuar con Google'), findsNothing);
+    expect(find.textContaining('escribe arriba el Client ID web'), findsOneWidget);
+    await close(tester, c, db);
+  });
+}
+
+class _FakeGoogleAuth extends GoogleAuth {
+  String? initializedWith;
+  @override
+  bool get usesOfficialButton => false;
+  @override
+  Future<void> ensureInitialized(String webClientId) async => initializedWith = webClientId;
+  @override
+  Future<String> authenticate() async => 'google-id-token';
+  @override
+  Future<void> signOut() async {}
+}
+
+class _FakeAuthService extends AuthService {
+  _FakeAuthService(super.secrets, super.settings);
+  @override
+  Future<CloudSession> signInWithGoogleIdToken(String idToken) async {
+    expect(idToken, 'google-id-token');
+    return CloudSession(
+      provider: SyncProvider.firebase,
+      userId: 'uid-google',
+      email: 'ana@gmail.com',
+      token: 't',
+      refreshToken: 'r',
+      expiresAt: DateTime.now().add(const Duration(hours: 1)),
+    );
   }
 }

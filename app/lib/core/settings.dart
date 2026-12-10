@@ -15,6 +15,7 @@ class AppSettings {
     this.syncProvider = SyncProvider.none,
     this.firebaseApiKey = const String.fromEnvironment('FIREBASE_API_KEY', defaultValue: ''),
     this.firebaseProjectId = const String.fromEnvironment('FIREBASE_PROJECT_ID', defaultValue: ''),
+    this.googleClientId = const String.fromEnvironment('GOOGLE_CLIENT_ID', defaultValue: ''),
     this.syncClinicalRecords = false,
     this.notificationsEnabled = true,
     this.onboarded = false,
@@ -35,6 +36,10 @@ class AppSettings {
   final SyncProvider syncProvider;
   final String firebaseApiKey;
   final String firebaseProjectId;
+
+  /// ID de cliente OAuth *web* del proyecto de Firebase (no es secreto). Habilita
+  /// "Continuar con Google" en web y Android.
+  final String googleClientId;
   final bool syncClinicalRecords;
   final bool notificationsEnabled;
   final bool onboarded;
@@ -50,6 +55,7 @@ class AppSettings {
 
   bool get hasBackend => backendUrl.trim().isNotEmpty;
   bool get hasFirebase => firebaseApiKey.trim().isNotEmpty && firebaseProjectId.trim().isNotEmpty;
+  bool get hasGoogleClient => googleClientId.trim().endsWith('.apps.googleusercontent.com');
 
   AppSettings copyWith({
     ThemeMode? themeMode,
@@ -58,6 +64,7 @@ class AppSettings {
     SyncProvider? syncProvider,
     String? firebaseApiKey,
     String? firebaseProjectId,
+    String? googleClientId,
     bool? syncClinicalRecords,
     bool? notificationsEnabled,
     bool? onboarded,
@@ -78,6 +85,7 @@ class AppSettings {
         syncProvider: syncProvider ?? this.syncProvider,
         firebaseApiKey: firebaseApiKey ?? this.firebaseApiKey,
         firebaseProjectId: firebaseProjectId ?? this.firebaseProjectId,
+        googleClientId: googleClientId ?? this.googleClientId,
         syncClinicalRecords: syncClinicalRecords ?? this.syncClinicalRecords,
         notificationsEnabled: notificationsEnabled ?? this.notificationsEnabled,
         onboarded: onboarded ?? this.onboarded,
@@ -99,6 +107,7 @@ class AppSettings {
         'syncProvider': syncProvider.name,
         'firebaseApiKey': firebaseApiKey,
         'firebaseProjectId': firebaseProjectId,
+        'googleClientId': googleClientId,
         'syncClinicalRecords': syncClinicalRecords,
         'notificationsEnabled': notificationsEnabled,
         'onboarded': onboarded,
@@ -125,6 +134,7 @@ class AppSettings {
       firebaseApiKey: pick<String>('firebaseApiKey', '').isEmpty ? d.firebaseApiKey : j['firebaseApiKey'] as String,
       firebaseProjectId:
           pick<String>('firebaseProjectId', '').isEmpty ? d.firebaseProjectId : j['firebaseProjectId'] as String,
+      googleClientId: pick<String>('googleClientId', '').isEmpty ? d.googleClientId : j['googleClientId'] as String,
       syncClinicalRecords: pick('syncClinicalRecords', d.syncClinicalRecords),
       notificationsEnabled: pick('notificationsEnabled', d.notificationsEnabled),
       onboarded: pick('onboarded', d.onboarded),

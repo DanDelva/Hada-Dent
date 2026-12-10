@@ -30,6 +30,9 @@ expedientes, inventario, materiales, reportes y Mentor con búsqueda local.
 2. Habilita Authentication → Correo/contraseña y crea Firestore (ver `docs/INSTALL.md`).
 3. Publica `firebase/firestore.rules`.
 4. En la app: Perfil → Cuenta y sincronización → Firebase.
+5. Opcional: **"Continuar con Google"** — habilita el proveedor Google en Authentication (también
+   gratis en Spark) y sigue los pasos de `docs/INSTALL.md` ("Inicio de sesión con Google"). En
+   Android necesita la firma estable del APK (sección "Firma del APK").
 
 Límites del plan Spark (según la página de precios de Firebase, revisa por si cambian): 50 000
 lecturas y 20 000 escrituras de Firestore **por día**, 1 GiB almacenado; Hosting 10 GB de

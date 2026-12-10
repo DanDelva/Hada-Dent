@@ -128,4 +128,33 @@ OPENAI_MODEL=modelo
 6. Para usar también IA/comunidad con la misma cuenta, despliega el backend con
    `FIREBASE_PROJECT_ID=<tu proyecto>`.
 
+### Inicio de sesión con Google (opcional, gratis en Spark)
+
+La app usa el plugin oficial `google_sign_in` (BSD-3) para obtener un *ID token* de Google y lo
+intercambia por una sesión de Firebase con la API REST `accounts:signInWithIdp`; no se agrega el
+SDK de Firebase ni `google-services.json`. Disponible en **Android** y en la **web/PWA** (iPhone).
+
+1. **Authentication → Sign-in method → Agregar proveedor → Google →** habilitar, elegir el correo
+   de asistencia y guardar.
+2. En ese mismo proveedor abre *Configuración del SDK web* y copia el **ID de cliente web**
+   (termina en `.apps.googleusercontent.com`; no es secreto).
+3. En la app: **Perfil → Cuenta y sincronización → Firebase →** *Client ID web de Google*.
+   (Alternativa al compilar: `--dart-define=GOOGLE_CLIENT_ID=...`.)
+4. **Android** — Google solo acepta APK firmados con una clave registrada:
+   - configura la firma estable del APK (ver `docs/USO_GRATUITO.md`, "Firma del APK");
+   - en Firebase: *Configuración del proyecto → Tus apps → Agregar app → Android*, paquete
+     `com.hadadent.hada_dent` y la huella **SHA-1** de tu clave de firma (con la clave generada
+     para este proyecto: `5E:6B:82:3D:68:5E:4D:9F:0E:56:C9:E8:89:2A:28:8B:28:77:5C:96`). No hace
+     falta descargar `google-services.json`.
+   - Para obtener la huella de otra clave: `keytool -list -v -storetype PKCS12 -keystore tu.p12`.
+5. **Web** — en Google Cloud Console (*APIs y servicios → Credenciales*), abre el cliente
+   *Web client (auto created by Google Service)* y en **Orígenes de JavaScript autorizados**
+   agrega `https://<proyecto>.web.app` y `https://<proyecto>.firebaseapp.com` (y
+   `http://localhost:<puerto>` si pruebas en local). En la web el botón es el oficial de Google.
+
+Si el Client ID pertenece a otro proyecto, agrégalo en el proveedor Google de Firebase en
+*Lista de entidades permitidas de ID de cliente de proyectos externos*. Si ya tenías una cuenta con
+correo y contraseña usando el mismo Gmail, Firebase la vincula a Google (mismo usuario, mismos
+datos).
+
 No se versiona ningún archivo con credenciales (`google-services.json`, `.env`, keystores).

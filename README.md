@@ -42,7 +42,8 @@ uvicorn app.main:app --reload  # http://localhost:8000/docs
 
 La app arranca sin backend: el onboarding crea el perfil local y carga contenido educativo inicial.
 Para sincronizar entre dispositivos, en **Perfil → Cuenta y sincronización** elige *Servidor HaDa
-Dent (FastAPI)* o *Firebase*. Detalles en [`docs/INSTALL.md`](docs/INSTALL.md).
+Dent (FastAPI)* o *Firebase* (con correo y contraseña o **Continuar con Google**). Detalles en
+[`docs/INSTALL.md`](docs/INSTALL.md).
 
 ## Documentación
 

@@ -35,6 +35,7 @@ SDK elegido: **Flutter 3.50.2 stable / Dart 3.14.2** (release 05/12/2026).
 | sqlite3_flutter_libs | 0.6.0+eol | 2026-02-15 | MIT | — | **EOL**: reemplazado por los *build hooks* de `sqlite3` que usa `drift_flutter` | ❌ No usar |
 | dio | 5.11.1 | 2026-09-04 | MIT | 160 | Cliente HTTP con timeouts/cancelación (IA, sync) | ✅ Integrado |
 | flutter_secure_storage | 11.2.0 | 2026-09-16 | BSD-3 | — | Tokens de sesión cifrados (Keychain/Keystore) | ✅ Integrado |
+| google_sign_in (+ google_sign_in_web) | 7.2.0 / 1.1.3 | — | BSD-3 (Flutter Authors) | — | "Continuar con Google" → Firebase Auth por REST (gratis en Spark) | ✅ Integrado |
 | fl_chart | 1.3.2 | 2026-11-27 | MIT | 150 | Estadísticas de gastos, estudio, simulaciones | ✅ Integrado |
 | pdf / printing | 3.13.1 / 5.15.1 | 2026-09-19 | Apache-2.0 | 160 | Reportes PDF | ✅ Integrado |
 | excel | 4.0.6 | **2024-08-20** | MIT | 115 | Exportación XLSX | ⚠️ Sin releases en 2 años. Se integra con prueba propia; alternativa: CSV |

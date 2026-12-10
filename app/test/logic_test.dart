@@ -1,12 +1,14 @@
 import 'dart:convert';
 
 import 'package:archive/archive.dart';
+import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hada_dent/app/theme.dart';
 import 'package:hada_dent/core/auth/session.dart';
 import 'package:hada_dent/core/content/local_search.dart';
 import 'package:hada_dent/core/content/teeth.dart';
 import 'package:hada_dent/core/db/entity_store.dart';
+import 'package:hada_dent/core/settings.dart';
 import 'package:hada_dent/core/sync/backends.dart';
 import 'package:hada_dent/core/util/doc_text.dart';
 import 'package:hada_dent/features/calculators/calculators_screen.dart';
@@ -319,4 +321,75 @@ Hipoclorito de sodio 5.25%
     await lock.clear();
     expect(await lock.isEnabled(), isFalse);
   });
+
+  group('Inicio con Google (Firebase REST)', () {
+    const cfg = AppSettings(firebaseApiKey: 'clave-web', firebaseProjectId: 'demo');
+
+    test('intercambia el ID token con signInWithIdp y guarda la sesión', () async {
+      final http = _FakeHttp((o) => (200, {
+            'localId': 'uid-1',
+            'email': 'ana@gmail.com',
+            'idToken': 'fb-token',
+            'refreshToken': 'fb-refresh',
+            'expiresIn': '3600',
+          }));
+      final store = MemorySecretStore();
+      final auth = AuthService(store, () => cfg, dio: Dio()..httpClientAdapter = http);
+      final s = await auth.signInWithGoogleIdToken('tok&en=1');
+      final req = http.requests.single;
+      expect(req.uri.path, '/v1/accounts:signInWithIdp');
+      expect(req.uri.queryParameters['key'], 'clave-web');
+      final body = req.data as Map;
+      expect(Uri.splitQueryString(body['postBody'] as String), {'id_token': 'tok&en=1', 'providerId': 'google.com'});
+      expect(body['returnSecureToken'], isTrue);
+      expect(s.userId, 'uid-1');
+      expect(s.provider, SyncProvider.firebase);
+      expect((await auth.load())?.token, 'fb-token');
+    });
+
+    test('cuenta existente con contraseña: pide usar correo y no guarda sesión', () async {
+      final store = MemorySecretStore();
+      final auth = AuthService(store, () => cfg,
+          dio: Dio()..httpClientAdapter = _FakeHttp((o) => (200, {'needConfirmation': true, 'email': 'ana@gmail.com'})));
+      await expectLater(auth.signInWithGoogleIdToken('t'),
+          throwsA(isA<AuthException>().having((e) => e.message, 'message', contains('correo y contraseña'))));
+      expect(await auth.load(), isNull);
+    });
+
+    test('errores de Firebase en español y exige configuración', () async {
+      final auth = AuthService(MemorySecretStore(), () => cfg,
+          dio: Dio()..httpClientAdapter = _FakeHttp((o) => (400, {'error': {'message': 'INVALID_IDP_RESPONSE : bad aud'}})));
+      await expectLater(auth.signInWithGoogleIdToken('t'),
+          throwsA(isA<AuthException>().having((e) => e.message, 'message', contains('Client ID web'))));
+      final sinConfig = AuthService(MemorySecretStore(), () => const AppSettings());
+      await expectLater(sinConfig.signInWithGoogleIdToken('t'), throwsA(isA<AuthException>()));
+    });
+
+    test('el Client ID se guarda con los ajustes', () {
+      const s = AppSettings(googleClientId: '1-a.apps.googleusercontent.com');
+      final back = AppSettings.fromJson(s.toJson());
+      expect(back.googleClientId, s.googleClientId);
+      expect(back.hasGoogleClient, isTrue);
+      expect(const AppSettings(googleClientId: 'no-valido').hasGoogleClient, isFalse);
+    });
+  });
+}
+
+/// Adaptador HTTP falso para Dio: registra las peticiones y responde JSON.
+class _FakeHttp implements HttpClientAdapter {
+  _FakeHttp(this.reply);
+  final (int, Map<String, dynamic>) Function(RequestOptions) reply;
+  final requests = <RequestOptions>[];
+
+  @override
+  Future<ResponseBody> fetch(RequestOptions options, Stream<List<int>>? requestStream, Future<void>? cancelFuture) async {
+    requests.add(options);
+    final (code, body) = reply(options);
+    return ResponseBody.fromString(jsonEncode(body), code, headers: {
+      Headers.contentTypeHeader: [Headers.jsonContentType],
+    });
+  }
+
+  @override
+  void close({bool force = false}) {}
 }
