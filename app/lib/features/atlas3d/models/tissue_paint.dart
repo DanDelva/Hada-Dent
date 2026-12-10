@@ -36,7 +36,7 @@ ScenePart paintedPart(ToothModel m, String layer, Mesh local, Color color, {bool
   var (surface, painter) = _materialFor(m, layer, color);
   if (interior) surface = surface.copyWith(wrap: 0.9, ambient: 0.14, gloss: surface.gloss * 0.4);
   final key = (local.positions, color.toARGB32());
-  final colors = painter == null ? null : (m.paintCache[key] ??= paintVertices(local, painter));
+  final colors = painter == null ? null : (m.paintCache[key] ??= shadeCavities(local, paintVertices(local, painter)));
   return ScenePart(layer, m.orient(local), color, surface: surface, colors: colors, closed: closed);
 }
 
@@ -133,13 +133,19 @@ class _Painter {
     return scaleRgb((0.9, 0.5, 0.55), 1 + fibers);
   }
 
-  /// Hueso alveolar: cortical lisa cerca de la cresta y patrón trabecular.
+  /// Hueso alveolar: cortical lisa por fuera (con poros nutricios) y, en las
+  /// caras cortadas del bloque, hueso esponjoso con trabéculas y médula roja
+  /// rodeado por las corticales vestibular y lingual.
   Rgb bone(double x, double y, double z, Rgb base) {
-    final n = fbm(x * 1.7, y * 1.7, z * 1.7, octaves: 3);
-    final pores = smoothstep(0.56, 0.68, n);
-    var c = mixRgb(base, (0.62, 0.5, 0.38), 0.55 * pores);
-    c = mixRgb(c, (0.95, 0.92, 0.84), 0.25 * smoothstep(-3.5, -1.8, z));
-    return grain(c, x, y, z, amount: 0.04, scale: 4);
+    final cut = smoothstep(0.9, 0.985, x.abs() / m.boneHalfMd);
+    final (_, bw) = m.boneWidths(math.max(-1.8 - z, 0));
+    final cortical = smoothstep(0.7, 0.86, y.abs() / bw) + smoothstep(-2.6, -1.6, z);
+    var outer = mixRgb(base, (0.95, 0.92, 0.84), 0.25 * smoothstep(-3.5, -1.8, z));
+    outer = mixRgb(outer, (0.68, 0.58, 0.46), 0.4 * smoothstep(0.64, 0.72, fbm(x * 3.1, y * 3.1, z * 3.1, octaves: 2)));
+    final tn = fbm(y * 1.6 + 7, z * 1.6, x * 0.3, octaves: 3);
+    final marrow = smoothstep(0.47, 0.6, tn) * (1 - cortical.clamp(0.0, 1.0));
+    final inner = mixRgb((0.9, 0.84, 0.72), (0.6, 0.3, 0.26), 0.8 * marrow);
+    return grain(mixRgb(outer, inner, cut), x, y, z, amount: 0.04, scale: 4);
   }
 
   /// Encía: marginal, adherida (punteado) y mucosa alveolar más roja y vascular.

@@ -21,6 +21,11 @@ continuar, tarjetas por repasar, gasto del mes, XP y estado del Mentor IA.
   - **Anatomía**: las 32 piezas permanentes con medidas de Wheeler, raíces y conductos según
     Vertucci, por capas (esmalte, dentina, pulpa, cemento, ligamento, hueso, encía) con
     transparencia, corte en tres ejes y vistas (vestibular, lingual, mesial, distal, oclusal).
+    Encía con papilas y hueso alveolar como bloque cortado (corticales y trabéculas).
+  - **Explorar a detalle**: al tocar una parte (o elegirla en la lista), la cámara se acerca con
+    una animación, el resto se vuelve casi transparente, una franja de luz recorre el tejido y
+    aparece su ficha: ilustración histológica, medidas de la pieza, composición, histología,
+    función y relevancia clínica.
   - **Procedimientos paso a paso** (6 temas, 33 pasos): progresión de la caries, restauración con
     resina, endodoncia, corona, implante y periodonto (sano, gingivitis, periodontitis, sondaje),
     cada uno con explicación y referencias.

@@ -80,6 +80,61 @@ class Scene3D {
     final r = 0.5 * math.sqrt(math.pow(b[3] - b[0], 2) + math.pow(b[4] - b[1], 2) + math.pow(b[5] - b[2], 2));
     return (cx, cy, cz, math.max(r, 1));
   }
+
+  /// Caja envolvente de una capa (null si no tiene geometría).
+  List<double>? layerBounds(String layer) {
+    List<double>? b;
+    for (final p in parts) {
+      if (p.layer != layer || p.mesh.triangleCount == 0) continue;
+      final m = p.mesh.bounds();
+      if (b == null) {
+        b = m;
+      } else {
+        for (var k = 0; k < 3; k++) {
+          b[k] = math.min(b[k], m[k]);
+          b[k + 3] = math.max(b[k + 3], m[k + 3]);
+        }
+      }
+    }
+    return b;
+  }
+
+  /// Centro y radio para encuadrar una capa (modo explorar).
+  (double, double, double, double)? layerFrame(String layer) {
+    final b = layerBounds(layer);
+    if (b == null) return null;
+    final r = 0.5 * math.sqrt(math.pow(b[3] - b[0], 2) + math.pow(b[4] - b[1], 2) + math.pow(b[5] - b[2], 2));
+    return ((b[0] + b[3]) / 2, (b[1] + b[4]) / 2, (b[2] + b[5]) / 2, math.max(r * 0.92, 1.2));
+  }
+}
+
+/// Triángulos dibujados en el último cuadro, para saber qué parte se tocó.
+class PickBuffer {
+  Float32List pos = Float32List(0); // 6 por triángulo (coordenadas de pantalla)
+  List<String> layer = const [];
+  Float32List opacity = Float32List(0);
+  int count = 0;
+
+  /// Capa bajo [p]: la más cercana de las que se ven sólidas; si solo hay
+  /// capas translúcidas (p. ej. hueso o encía), la más cercana de ellas. Las
+  /// casi transparentes no se eligen.
+  String? hit(Offset p) {
+    String? translucent;
+    for (var i = count - 1; i >= 0; i--) {
+      final op = opacity[i];
+      if (op < 0.2 || (translucent != null && op < 0.6)) continue;
+      final o = i * 6;
+      final ax = pos[o], ay = pos[o + 1], bx = pos[o + 2], by = pos[o + 3], cx = pos[o + 4], cy = pos[o + 5];
+      final d1 = (p.dx - bx) * (ay - by) - (ax - bx) * (p.dy - by);
+      final d2 = (p.dx - cx) * (by - cy) - (bx - cx) * (p.dy - cy);
+      final d3 = (p.dx - ax) * (cy - ay) - (cx - ax) * (p.dy - ay);
+      final neg = d1 < 0 || d2 < 0 || d3 < 0, pos3 = d1 > 0 || d2 > 0 || d3 > 0;
+      if (neg && pos3) continue;
+      if (op >= 0.6) return layer[i];
+      translucent ??= layer[i];
+    }
+    return translucent;
+  }
 }
 
 /// Plano de corte alineado a un eje: conserva el lado [keepPositive].
@@ -100,8 +155,7 @@ class LayerState {
   const LayerState({required this.visible, required this.opacity});
   final bool visible;
   final double opacity;
-  LayerState copyWith({bool? visible, double? opacity}) =>
-      LayerState(visible: visible ?? this.visible, opacity: opacity ?? this.opacity);
+  LayerState copyWith({bool? visible, double? opacity}) => LayerState(visible: visible ?? this.visible, opacity: opacity ?? this.opacity);
 }
 
 /// Geometría lista para dibujar (tras aplicar el plano de corte).
@@ -124,10 +178,14 @@ List<_Prepared> _prepare(Scene3D scene, CutPlane? cut) {
     final pos = <double>[], nrm = <double>[], col = <double>[];
     var wasCut = false;
     List<double> vert(int v) => [
-          m.positions[v], m.positions[v + 1], m.positions[v + 2],
-          m.normals[v], m.normals[v + 1], m.normals[v + 2],
-          if (vc != null) ...[vc[v], vc[v + 1], vc[v + 2]] else ...base,
-        ];
+      m.positions[v],
+      m.positions[v + 1],
+      m.positions[v + 2],
+      m.normals[v],
+      m.normals[v + 1],
+      m.normals[v + 2],
+      if (vc != null) ...[vc[v], vc[v + 1], vc[v + 2]] else ...base,
+    ];
     void emit(List<double> p) {
       pos.addAll(p.sublist(0, 3));
       nrm.addAll(p.sublist(3, 6));
@@ -212,7 +270,10 @@ class OrbitCamera extends ChangeNotifier {
 }
 
 /// Visor 3D interactivo: arrastrar para girar, pellizcar para acercar,
-/// doble toque para volver a la vista inicial.
+/// doble toque para volver a la vista inicial y toque para elegir una parte.
+///
+/// Con [focus] (modo explorar) la cámara se acerca con una animación a esa
+/// capa, el resto se vuelve casi transparente y una franja de luz la recorre.
 class Viewer3D extends StatefulWidget {
   const Viewer3D({
     super.key,
@@ -223,6 +284,8 @@ class Viewer3D extends StatefulWidget {
     this.showLabels = true,
     this.background,
     this.labelPadding = EdgeInsets.zero,
+    this.focus,
+    this.onPick,
   });
 
   /// Margen que las etiquetas dejan libre (p. ej. botones sobre el visor).
@@ -235,37 +298,106 @@ class Viewer3D extends StatefulWidget {
   final bool showLabels;
   final Color? background;
 
+  /// Capa enfocada (modo explorar) o null.
+  final String? focus;
+
+  /// Se llama con la capa tocada (o null si el toque no cae sobre el modelo).
+  final ValueChanged<String?>? onPick;
+
   @override
   State<Viewer3D> createState() => _Viewer3DState();
 }
 
-class _Viewer3DState extends State<Viewer3D> with SingleTickerProviderStateMixin {
+class _Viewer3DState extends State<Viewer3D> with TickerProviderStateMixin {
   late List<_Prepared> _prepared;
   late (double, double, double, double) _frame;
   late final Ticker _ticker;
+  final _pick = PickBuffer();
   double _startZoom = 1;
   Duration _last = Duration.zero;
+
+  // Modo explorar.
+  late final AnimationController _ghost = AnimationController(vsync: this, duration: const Duration(milliseconds: 750));
+  late final AnimationController _move = AnimationController(vsync: this, duration: const Duration(milliseconds: 950));
+  late final AnimationController _scan = AnimationController(vsync: this, duration: const Duration(milliseconds: 1700));
+  String? _focus, _prevFocus;
+  late (double, double, double, double) _from, _to;
+  double _swoopDone = 0;
+  bool _swoop = false;
 
   @override
   void initState() {
     super.initState();
     _rebuild();
+    _from = _to = _targetFrame(widget.focus);
+    _focus = widget.focus;
+    if (_focus != null) {
+      _ghost.value = 1;
+      _move.value = 1;
+    }
+    _move.addListener(_onMove);
     _ticker = createTicker((d) {
       if (widget.camera.autoRotate) {
         final dt = (d - _last).inMicroseconds / 1e6;
         widget.camera.orbit(0.6 * dt.clamp(0, 0.1), 0);
       }
       _last = d;
-    })
-      ..start();
+    })..start();
+  }
+
+  (double, double, double, double) _targetFrame(String? layer) => (layer == null ? null : widget.scene.layerFrame(layer)) ?? _frame;
+
+  (double, double, double, double) get _currentFrame {
+    final t = Curves.easeInOutCubic.transform(_move.value);
+    double l(double a, double b) => a + (b - a) * t;
+    return (l(_from.$1, _to.$1), l(_from.$2, _to.$2), l(_from.$3, _to.$3), l(_from.$4, _to.$4));
+  }
+
+  /// Giro suave de la cámara mientras se acerca (efecto de "presentación").
+  void _onMove() {
+    if (!_swoop) return;
+    final e = Curves.easeInOutCubic.transform(_move.value);
+    // Al arrancar (dentro de didUpdateWidget) el avance es 0: no se avisa a la
+    // cámara para no reconstruir otros widgets durante la construcción.
+    if (e == _swoopDone) return;
+    widget.camera.orbit(0.55 * (e - _swoopDone), 0);
+    _swoopDone = e;
+  }
+
+  void _setFocus(String? f) {
+    if (f == _focus) return;
+    _from = _currentFrame;
+    _prevFocus = _focus;
+    _focus = f;
+    _to = _targetFrame(f);
+    _swoop = f != null;
+    _swoopDone = 0;
+    _move.forward(from: 0);
+    if (f != null) {
+      _ghost.forward();
+      _scan.forward(from: 0);
+    } else {
+      _ghost.reverse();
+    }
   }
 
   @override
   void didUpdateWidget(covariant Viewer3D old) {
     super.didUpdateWidget(old);
-    if (!identical(old.scene, widget.scene) || old.cut?.axis != widget.cut?.axis || old.cut?.offset != widget.cut?.offset ||
+    final sceneChanged = !identical(old.scene, widget.scene);
+    if (sceneChanged ||
+        old.cut?.axis != widget.cut?.axis ||
+        old.cut?.offset != widget.cut?.offset ||
         old.cut?.keepPositive != widget.cut?.keepPositive) {
       _rebuild();
+    }
+    if (sceneChanged) {
+      // Nueva escena: se encuadra directamente (sin animar desde la anterior).
+      _from = _to = _targetFrame(widget.focus);
+      _focus = widget.focus;
+      _prevFocus = null;
+    } else if (widget.focus != _focus) {
+      _setFocus(widget.focus);
     }
   }
 
@@ -277,6 +409,9 @@ class _Viewer3DState extends State<Viewer3D> with SingleTickerProviderStateMixin
   @override
   void dispose() {
     _ticker.dispose();
+    _ghost.dispose();
+    _move.dispose();
+    _scan.dispose();
     super.dispose();
   }
 
@@ -292,26 +427,33 @@ class _Viewer3DState extends State<Viewer3D> with SingleTickerProviderStateMixin
           widget.camera.orbit(d.focalPointDelta.dx * 0.01, d.focalPointDelta.dy * 0.01);
         }
       },
+      onTapUp: widget.onPick == null ? null : (d) => widget.onPick!(_pick.hit(d.localPosition)),
       onDoubleTap: widget.camera.reset,
       child: Semantics(
-        label: 'Modelo 3D interactivo. Arrastra para girar y pellizca para acercar.',
-        child: CustomPaint(
-          painter: _ScenePainter(
-            prepared: _prepared,
-            labels: widget.showLabels ? widget.scene.labels : const [],
-            layers: widget.layers,
-            camera: widget.camera,
-            frame: _frame,
-            cut: widget.cut,
-            dark: dark,
-            labelPadding: widget.labelPadding,
-            labelStyle: TextStyle(
-              fontSize: 10.5,
-              fontWeight: FontWeight.w600,
-              color: dark ? Colors.white : const Color(0xFF0F172A),
+        label: 'Modelo 3D interactivo. Arrastra para girar, pellizca para acercar y toca una parte para verla a detalle.',
+        child: AnimatedBuilder(
+          animation: Listenable.merge([_ghost, _move, _scan]),
+          builder: (context, _) => CustomPaint(
+            painter: _ScenePainter(
+              prepared: _prepared,
+              labels: widget.showLabels ? widget.scene.labels : const [],
+              layers: widget.layers,
+              camera: widget.camera,
+              frame: _currentFrame,
+              cut: widget.cut,
+              dark: dark,
+              labelPadding: widget.labelPadding,
+              focus: _focus,
+              prevFocus: _prevFocus,
+              ghost: Curves.easeInOut.transform(_ghost.value),
+              cross: Curves.easeInOutCubic.transform(_move.value),
+              scan: _focus != null && _scan.isAnimating ? _scan.value : null,
+              focusBounds: _focus == null ? null : widget.scene.layerBounds(_focus!),
+              pick: _pick,
+              labelStyle: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: dark ? Colors.white : const Color(0xFF0F172A)),
             ),
+            size: Size.infinite,
           ),
-          size: Size.infinite,
         ),
       ),
     );
@@ -329,6 +471,13 @@ class _ScenePainter extends CustomPainter {
     required this.dark,
     required this.labelStyle,
     required this.labelPadding,
+    required this.focus,
+    required this.prevFocus,
+    required this.ghost,
+    required this.cross,
+    required this.scan,
+    required this.focusBounds,
+    required this.pick,
   }) : super(repaint: camera);
 
   final EdgeInsets labelPadding;
@@ -341,6 +490,11 @@ class _ScenePainter extends CustomPainter {
   final CutPlane? cut;
   final bool dark;
   final TextStyle labelStyle;
+  final String? focus, prevFocus;
+  final double ghost, cross;
+  final double? scan;
+  final List<double>? focusBounds;
+  final PickBuffer pick;
 
   // Iluminación de estudio en espacio de vista (x derecha, y arriba, z hacia el
   // observador): luz principal cálida arriba a la izquierda, relleno frío a la
@@ -348,6 +502,28 @@ class _ScenePainter extends CustomPainter {
   static const _lx = -0.38, _ly = 0.58, _lz = 0.72;
   static const _fx = 0.62, _fy = -0.12, _fz = 0.55;
   static const _key = (1.0, 0.96, 0.9), _fill = (0.62, 0.7, 0.85);
+  static const _accent = (0.35, 0.72, 1.0);
+
+  /// Cuánto se resalta una capa en el modo explorar (0 a 1).
+  double _weight(String layer) => (layer == focus ? cross : 0.0) + (layer == prevFocus ? 1 - cross : 0.0);
+
+  /// Opacidad efectiva: las capas no enfocadas se vuelven casi transparentes y
+  /// la enfocada se muestra completa aunque estuviera oculta.
+  double _opacity(String layer) {
+    final st = layers[layer];
+    final base = st == null || !st.visible ? 0.0 : st.opacity;
+    final ghosted = base * (1 - 0.93 * ghost);
+    final w = _weight(layer);
+    return ghosted + (1 - ghosted) * w;
+  }
+
+  /// Entorno de estudio reflejado (cielo claro, suelo oscuro y dos ventanas de luz).
+  static double _env(double x, double y, double z) {
+    var e = 0.08 + 0.5 * smoothstep(-0.3, 0.9, y);
+    e += 1.3 * smoothstep(0.78, 0.95, x * -0.45 + y * 0.62 + z * 0.64);
+    e += 0.7 * smoothstep(0.85, 0.97, x * 0.85 + y * 0.05 + z * 0.52);
+    return e;
+  }
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -370,30 +546,45 @@ class _ScenePainter extends CustomPainter {
     canvas.drawOval(
       Rect.fromCenter(center: Offset(ox, oy + shadowR * 0.95), width: shadowR * 1.5, height: shadowR * 0.28),
       Paint()
-        ..color = Colors.black.withValues(alpha: 0.35)
+        ..color = Colors.black.withValues(alpha: 0.35 * (1 - 0.7 * ghost))
         ..maskFilter = MaskFilter.blur(BlurStyle.normal, shadowR * 0.12),
     );
 
-    // Cantidad total de triángulos visibles.
+    // Opacidad efectiva por pieza y cantidad de triángulos visibles.
+    final opac = Float64List(prepared.length);
+    final wts = Float64List(prepared.length);
     var total = 0;
-    for (final p in prepared) {
-      final st = layers[p.part.layer];
-      if (st == null || !st.visible || st.opacity <= 0.01) continue;
-      total += p.tris;
+    for (var i = 0; i < prepared.length; i++) {
+      final p = prepared[i];
+      opac[i] = _opacity(p.part.layer);
+      wts[i] = _weight(p.part.layer);
+      if (opac[i] > 0.01) total += p.tris;
     }
-    if (total == 0) return;
+    if (total == 0) {
+      pick.count = 0;
+      return;
+    }
+
+    // Franja de luz que recorre la capa enfocada (de oclusal a apical).
+    double? scanZ, scanW;
+    if (scan != null && focusBounds != null) {
+      final b = focusBounds!;
+      final e = Curves.easeInOut.transform(scan!);
+      scanZ = b[5] + (b[2] - b[5]) * e;
+      scanW = math.max(0.4, (b[5] - b[2]) * 0.07);
+    }
 
     // Proyección de todos los vértices visibles.
     final sx = Float32List(total * 3), sy = Float32List(total * 3), vz = Float32List(total * 3);
     final nx = Float32List(total * 3), ny = Float32List(total * 3), nz = Float32List(total * 3);
+    final wz = Float32List(total * 3);
     final owner = Int32List(total);
     final src = Int32List(total);
     final depth = Float64List(total);
     var t = 0;
     for (var pi = 0; pi < prepared.length; pi++) {
       final p = prepared[pi];
-      final st = layers[p.part.layer];
-      if (st == null || !st.visible || st.opacity <= 0.01) continue;
+      if (opac[pi] <= 0.01) continue;
       final pos = p.pos, nrm = p.nrm;
       for (var k = 0; k < p.tris; k++) {
         var dz = 0.0;
@@ -412,6 +603,7 @@ class _ScenePainter extends CustomPainter {
           sx[o] = ox + x1 * f * scale;
           sy[o] = oy - vY * f * scale;
           vz[o] = vZ;
+          wz[o] = pos[i + 2];
           dz += vZ;
           final a = nrm[i], b = nrm[i + 1], c = nrm[i + 2];
           final na = -(a * cyw - b * syw);
@@ -432,18 +624,22 @@ class _ScenePainter extends CustomPainter {
 
     final outPos = Float32List(total * 6);
     final outCol = Int32List(total * 3);
+    final outLayer = List<String>.filled(total, '');
+    final outOpacity = Float32List(total);
     var n = 0;
     for (final tri in order) {
-      final p = prepared[owner[tri]];
-      final st = layers[p.part.layer]!;
+      final pi = owner[tri];
+      final p = prepared[pi];
+      final op = opac[pi];
+      final w = wts[pi];
       final o = tri * 3;
       final area = (sx[o + 1] - sx[o]) * (sy[o + 2] - sy[o]) - (sy[o + 1] - sy[o]) * (sx[o + 2] - sx[o]);
       final back = area > 0; // en pantalla y crece hacia abajo
-      final opaque = st.opacity >= 0.999;
+      final opaque = op >= 0.999;
       if (back && opaque && p.part.closed && !p.cut && cut == null) continue;
       final sf = p.part.surface;
       final col = p.col;
-      final alpha = (st.opacity * 255).round().clamp(0, 255);
+      final alpha = (op * 255).round().clamp(0, 255);
       for (var j = 0; j < 3; j++) {
         var a = nx[o + j], b = ny[o + j], c = nz[o + j];
         final ci = src[tri] * 9 + j * 3;
@@ -460,20 +656,28 @@ class _ScenePainter extends CustomPainter {
           g = bg * sh;
           bl = bb * sh;
         } else {
-          final w = sf.wrap;
-          final dKey = math.max(0.0, (a * lx + b * ly + c * lz + w) / (1 + w));
-          final dFill = math.max(0.0, (a * fx + b * fy + c * fz + w) / (1 + w));
+          final wr = sf.wrap;
+          final dKey = math.max(0.0, (a * lx + b * ly + c * lz + wr) / (1 + wr));
+          final dFill = math.max(0.0, (a * fx + b * fy + c * fz + wr) / (1 + wr));
           final front = math.max(0.0, c);
           final amb = 0.18 + 0.06 * b + sf.ambient;
-          final lr = amb + 0.5 * dKey * _key.$1 + 0.24 * dFill * _fill.$1 + 0.3 * front;
-          final lg = amb + 0.5 * dKey * _key.$2 + 0.24 * dFill * _fill.$2 + 0.3 * front;
-          final lb = amb + 0.5 * dKey * _key.$3 + 0.24 * dFill * _fill.$3 + 0.3 * front;
+          // En los metales casi toda la luz es reflejo: poca difusa.
+          final dm = sf.metal ? 1 - 0.55 * sf.reflect : 1.0;
+          final lr = (amb + 0.5 * dKey * _key.$1 + 0.24 * dFill * _fill.$1 + 0.3 * front) * dm;
+          final lg = (amb + 0.5 * dKey * _key.$2 + 0.24 * dFill * _fill.$2 + 0.3 * front) * dm;
+          final lb = (amb + 0.5 * dKey * _key.$3 + 0.24 * dFill * _fill.$3 + 0.3 * front) * dm;
           final nh = math.max(0.0, a * hx + b * hy + c * hz);
           var spec = sf.gloss * math.pow(nh, sf.shininess).toDouble() + sf.sheen * math.pow(nh, 6).toDouble();
           final rim = sf.rim * math.pow(1 - front, 3).toDouble();
           r = br * lr + rim * sf.rimColor.$1;
           g = bg * lg + rim * sf.rimColor.$2;
           bl = bb * lb + rim * sf.rimColor.$3;
+          // Reflejo del entorno (Fresnel de Schlick; F0 alto por estilo).
+          if (sf.reflect > 0) {
+            final env = _env(2 * c * a, 2 * c * b, 2 * c * c - 1);
+            final fr = sf.metal ? 1.0 : 0.2 + 0.8 * math.pow(1 - front, 4).toDouble();
+            spec += sf.reflect * fr * env * (sf.metal ? 0.6 : 0.32);
+          }
           if (sf.metal) {
             r += spec * (0.35 + 0.65 * br);
             g += spec * (0.35 + 0.65 * bg);
@@ -484,13 +688,34 @@ class _ScenePainter extends CustomPainter {
             g += spec;
             bl += spec;
           }
+          // Modo explorar: contorno luminoso de la capa elegida.
+          if (w > 0) {
+            final glow = w * (0.1 + 0.3 * (1 - (scan ?? 1))) * math.pow(1 - front, 2).toDouble();
+            r += glow * _accent.$1;
+            g += glow * _accent.$2;
+            bl += glow * _accent.$3;
+          }
+        }
+        if (w > 0 && scanZ != null) {
+          final d = (wz[o + j] - scanZ) / scanW!;
+          final band = 0.75 * w * math.exp(-d * d);
+          r += band * _accent.$1;
+          g += band * _accent.$2;
+          bl += band * _accent.$3;
         }
         outCol[n * 3 + j] = (alpha << 24) | (_tone(r) << 16) | (_tone(g) << 8) | _tone(bl);
         outPos[n * 6 + j * 2] = sx[o + j];
         outPos[n * 6 + j * 2 + 1] = sy[o + j];
       }
+      outLayer[n] = p.part.layer;
+      outOpacity[n] = op;
       n++;
     }
+    pick
+      ..pos = outPos
+      ..layer = outLayer
+      ..opacity = outOpacity
+      ..count = n;
     if (n > 0) {
       final vertices = ui.Vertices.raw(
         VertexMode.triangles,
@@ -504,19 +729,33 @@ class _ScenePainter extends CustomPainter {
     if (labels.isNotEmpty) _paintLabels(canvas, size, cx0, cy0, cz0, cyw, syw, cp, sp, scale, dist, ox, oy);
   }
 
-  void _paintLabels(Canvas canvas, Size size, double cx0, double cy0, double cz0, double cyw, double syw, double cp,
-      double sp, double scale, double dist, double ox, double oy) {
+  void _paintLabels(
+    Canvas canvas,
+    Size size,
+    double cx0,
+    double cy0,
+    double cz0,
+    double cyw,
+    double syw,
+    double cp,
+    double sp,
+    double scale,
+    double dist,
+    double ox,
+    double oy,
+  ) {
     final radius = frame.$4;
     final dot = Paint()..color = const Color(0xFF60A5FA);
     final bg = Paint()..color = (dark ? const Color(0xFF0F172A) : Colors.white).withValues(alpha: 0.86);
     final line = Paint()
       ..color = const Color(0xFF93C5FD).withValues(alpha: 0.85)
       ..strokeWidth = 1.1;
-    // Etiquetas visibles: capa activa, del lado conservado por el corte y no en la cara de atrás.
+    // Etiquetas visibles: capa activa, del lado conservado por el corte y no en
+    // la cara de atrás. En el modo explorar, solo las de la capa elegida.
     final items = <(Offset, TextPainter)>[];
     for (final l in labels) {
-      final st = layers[l.layer];
-      if (st == null || !st.visible || st.opacity <= 0.05) continue;
+      if (ghost > 0.5 && l.layer != focus) continue;
+      if (_opacity(l.layer) <= 0.05) continue;
       if (cut != null && cut!.side(l.x, l.y, l.z) < 0) continue;
       final x = l.x - cx0, y = l.y - cy0, z = l.z - cz0;
       final x1 = -(x * cyw - y * syw);
@@ -527,8 +766,11 @@ class _ScenePainter extends CustomPainter {
       final f = dist / (dist - vZ);
       final p = Offset(ox + x1 * f * scale, oy - vY * f * scale);
       if (p.dx < 0 || p.dx > size.width || p.dy < 0 || p.dy > size.height) continue;
-      final tp = TextPainter(text: TextSpan(text: l.text, style: labelStyle), textDirection: TextDirection.ltr, maxLines: 2)
-        ..layout(maxWidth: math.min(140, size.width * 0.3));
+      final tp = TextPainter(
+        text: TextSpan(text: l.text, style: labelStyle),
+        textDirection: TextDirection.ltr,
+        maxLines: 2,
+      )..layout(maxWidth: math.min(140, size.width * 0.3));
       items.add((p, tp));
     }
     // Dos columnas (izquierda y derecha), ordenadas por altura y sin superponerse.
@@ -570,6 +812,5 @@ class _ScenePainter extends CustomPainter {
   static int _tone(double v) => (255 * (v < 0.85 ? v : 0.85 + 0.15 * (1 - math.exp(-(v - 0.85) / 0.15)))).round().clamp(0, 255);
 
   @override
-  bool shouldRepaint(covariant _ScenePainter old) =>
-      !identical(old.prepared, prepared) || old.layers != layers || old.labels != labels || old.dark != dark || old.cut != cut;
+  bool shouldRepaint(covariant _ScenePainter old) => true;
 }

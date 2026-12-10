@@ -1,4 +1,3 @@
-
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -16,9 +15,11 @@ import 'engine/mesh.dart';
 import 'engine/model_import.dart';
 import 'engine/renderer.dart';
 import 'models/procedures.dart';
+import 'models/tissue_info.dart';
 import 'models/tooth_model.dart';
 
-const atlasDisclaimer = 'Modelos esquemáticos construidos con medidas promedio (Wheeler) y la configuración de conductos más '
+const atlasDisclaimer =
+    'Modelos esquemáticos construidos con medidas promedio (Wheeler) y la configuración de conductos más '
     'frecuente (Vertucci). Sirven para estudiar; la anatomía real varía y cada caso se confirma clínica y '
     'radiográficamente bajo supervisión docente.';
 
@@ -49,75 +50,81 @@ class AtlasHubScreen extends ConsumerWidget {
     final models = ref.watch(docsProvider(T.model3d)).value ?? [];
     return Scaffold(
       appBar: AppBar(title: const Text('Atlas 3D')),
-      body: PageBody(children: [
-        Text('Explora dientes por capas, haz cortes y sigue tratamientos paso a paso.', style: t.bodyMedium),
-        const SizedBox(height: 12),
-        const DisclaimerBanner(atlasDisclaimer),
-        const SectionTitle('Anatomía'),
-        const ResponsiveGrid(children: [
-          ModuleTile(
-            title: 'Dientes permanentes en 3D',
-            subtitle: '32 piezas FDI: esmalte, dentina, pulpa, conductos, cemento, ligamento, hueso y encía',
-            icon: Icons.view_in_ar_rounded,
-            route: '/learn/atlas3d/tooth/36',
-            color: HadaColors.teal,
+      body: PageBody(
+        children: [
+          Text('Explora dientes por capas, haz cortes y sigue tratamientos paso a paso.', style: t.bodyMedium),
+          const SizedBox(height: 12),
+          const DisclaimerBanner(atlasDisclaimer),
+          const SectionTitle('Anatomía'),
+          const ResponsiveGrid(
+            children: [
+              ModuleTile(
+                title: 'Dientes permanentes en 3D',
+                subtitle: '32 piezas FDI: esmalte, dentina, pulpa, conductos, cemento, ligamento, hueso y encía',
+                icon: Icons.view_in_ar_rounded,
+                route: '/learn/atlas3d/tooth/36',
+                color: HadaColors.teal,
+              ),
+            ],
           ),
-        ]),
-        const SectionTitle('Procesos y tratamientos'),
-        ResponsiveGrid(children: [
-          for (final topic in atlasTopics)
-            ModuleTile(
-              title: topic.title,
-              subtitle: topic.subtitle,
-              icon: topic.icon,
-              route: '/learn/atlas3d/topic/${topic.id}',
-              color: topic.color,
+          const SectionTitle('Procesos y tratamientos'),
+          ResponsiveGrid(
+            children: [
+              for (final topic in atlasTopics)
+                ModuleTile(
+                  title: topic.title,
+                  subtitle: topic.subtitle,
+                  icon: topic.icon,
+                  route: '/learn/atlas3d/topic/${topic.id}',
+                  color: topic.color,
+                ),
+            ],
+          ),
+          SectionTitle(
+            'Tus modelos 3D',
+            trailing: TextButton.icon(
+              onPressed: () => _import(context, ref),
+              icon: const Icon(Icons.upload_file_rounded),
+              label: const Text('Importar'),
             ),
-        ]),
-        SectionTitle(
-          'Tus modelos 3D',
-          trailing: TextButton.icon(
-            onPressed: () => _import(context, ref),
-            icon: const Icon(Icons.upload_file_rounded),
-            label: const Text('Importar'),
           ),
-        ),
-        if (models.isEmpty)
-          Text(
-            'Importa escaneos o modelos (.stl, .obj, .glb o .gltf) de tu computadora o teléfono. Se guardan solo en este '
-            'dispositivo y no se sincronizan. Si son de pacientes, usa archivos anonimizados y con consentimiento.',
-            style: t.bodySmall,
-          ),
-        for (final d in models)
-          Card(
-            child: ListTile(
-              leading: const Icon(Icons.view_in_ar_rounded),
-              title: Text('${d.data['name']}'),
-              subtitle: Text('${d.data['triangles']} triángulos'),
-              onTap: () => context.push('/learn/atlas3d/model/${d.id}'),
-              trailing: IconButton(
-                tooltip: 'Eliminar',
-                icon: const Icon(Icons.delete_outline_rounded),
-                onPressed: () async {
-                  final ok = await showDialog<bool>(
-                    context: context,
-                    builder: (c) => AlertDialog(
-                      title: const Text('Eliminar modelo'),
-                      content: Text('¿Eliminar «${d.data['name']}» de este dispositivo?'),
-                      actions: [
-                        TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancelar')),
-                        FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Eliminar')),
-                      ],
-                    ),
-                  );
-                  if (ok != true) return;
-                  await ref.read(storeProvider).delete(d.id);
-                  if (d.data['blobId'] != null) await ref.read(blobStoreProvider).delete('${d.data['blobId']}');
-                },
+          if (models.isEmpty)
+            Text(
+              'Importa escaneos o modelos (.stl, .obj, .glb o .gltf) de tu computadora o teléfono. Se guardan solo en este '
+              'dispositivo y no se sincronizan. Si son de pacientes, usa archivos anonimizados y con consentimiento.',
+              style: t.bodySmall,
+            ),
+          for (final d in models)
+            Card(
+              child: ListTile(
+                leading: const Icon(Icons.view_in_ar_rounded),
+                title: Text('${d.data['name']}'),
+                subtitle: Text('${d.data['triangles']} triángulos'),
+                onTap: () => context.push('/learn/atlas3d/model/${d.id}'),
+                trailing: IconButton(
+                  tooltip: 'Eliminar',
+                  icon: const Icon(Icons.delete_outline_rounded),
+                  onPressed: () async {
+                    final ok = await showDialog<bool>(
+                      context: context,
+                      builder: (c) => AlertDialog(
+                        title: const Text('Eliminar modelo'),
+                        content: Text('¿Eliminar «${d.data['name']}» de este dispositivo?'),
+                        actions: [
+                          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancelar')),
+                          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Eliminar')),
+                        ],
+                      ),
+                    );
+                    if (ok != true) return;
+                    await ref.read(storeProvider).delete(d.id);
+                    if (d.data['blobId'] != null) await ref.read(blobStoreProvider).delete('${d.data['blobId']}');
+                  },
+                ),
               ),
             ),
-          ),
-      ]),
+        ],
+      ),
     );
   }
 }
@@ -171,18 +178,20 @@ class _ToothAtlasScreenState extends State<ToothAtlasScreen> {
     final info = teethByFdi[_fdi]!;
     final t = Theme.of(context).textTheme;
     final scene = toothScene(_fdi);
-    Widget row(List<int> teeth) => Row(children: [
-          for (final f in teeth)
-            Padding(
-              padding: const EdgeInsets.only(right: 4),
-              child: ChoiceChip(
-                visualDensity: VisualDensity.compact,
-                label: Text('$f'),
-                selected: f == _fdi,
-                onSelected: (_) => setState(() => _fdi = f),
-              ),
+    Widget row(List<int> teeth) => Row(
+      children: [
+        for (final f in teeth)
+          Padding(
+            padding: const EdgeInsets.only(right: 4),
+            child: ChoiceChip(
+              visualDensity: VisualDensity.compact,
+              label: Text('$f'),
+              selected: f == _fdi,
+              onSelected: (_) => setState(() => _fdi = f),
             ),
-        ]);
+          ),
+      ],
+    );
     return Scaffold(
       appBar: AppBar(title: Text('Pieza $_fdi en 3D')),
       body: AtlasStage(
@@ -190,14 +199,14 @@ class _ToothAtlasScreenState extends State<ToothAtlasScreen> {
         keepCut: true,
         presets: toothViewPresets(upper: info.upper, mesialSign: info.right ? -1 : 1),
         suggestedView: info.upper ? (0.35, -0.18) : null,
+        detailFor: (layer) => tissueDetail(layer, tooth: ToothModel(_fdi)),
         header: [
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              row(permanentUpperRow),
-              const SizedBox(height: 4),
-              row(permanentLowerRow),
-            ]),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [row(permanentUpperRow), const SizedBox(height: 4), row(permanentLowerRow)],
+            ),
           ),
           const SizedBox(height: 10),
           Text(info.fullName, style: t.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
@@ -250,7 +259,10 @@ class _TopicScreenState extends State<TopicScreen> {
   Widget build(BuildContext context) {
     final topic = _topic;
     if (topic == null) {
-      return Scaffold(appBar: AppBar(), body: const EmptyState(icon: Icons.error_outline, title: 'Tema no encontrado'));
+      return Scaffold(
+        appBar: AppBar(),
+        body: const EmptyState(icon: Icons.error_outline, title: 'Tema no encontrado'),
+      );
     }
     final t = Theme.of(context).textTheme;
     final step = _steps[_i];
@@ -262,44 +274,45 @@ class _TopicScreenState extends State<TopicScreen> {
         suggestedCut: step.cut,
         suggestedView: step.view ?? (0.35, 0.18),
         presets: toothViewPresets(upper: info.upper, mesialSign: info.right ? -1 : 1),
-        overlay: Row(children: [
-          IconButton.filled(
-            tooltip: 'Paso anterior',
-            onPressed: _i == 0 ? null : () => _go(_i - 1),
-            icon: const Icon(Icons.chevron_left_rounded),
-          ),
-          Expanded(
-            child: Center(
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.45), borderRadius: BorderRadius.circular(20)),
-                child: Text(
-                  'Paso ${_i + 1} de ${_steps.length}',
-                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+        detailFor: (layer) => tissueDetail(layer, tooth: ToothModel(topic.fdi)),
+        overlay: Row(
+          children: [
+            IconButton.filled(
+              tooltip: 'Paso anterior',
+              onPressed: _i == 0 ? null : () => _go(_i - 1),
+              icon: const Icon(Icons.chevron_left_rounded),
+            ),
+            Expanded(
+              child: Center(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.45), borderRadius: BorderRadius.circular(20)),
+                  child: Text(
+                    'Paso ${_i + 1} de ${_steps.length}',
+                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+                  ),
                 ),
               ),
             ),
-          ),
-          IconButton.filled(
-            tooltip: 'Paso siguiente',
-            onPressed: _i == _steps.length - 1 ? null : () => _go(_i + 1),
-            icon: const Icon(Icons.chevron_right_rounded),
-          ),
-        ]),
+            IconButton.filled(
+              tooltip: 'Paso siguiente',
+              onPressed: _i == _steps.length - 1 ? null : () => _go(_i + 1),
+              icon: const Icon(Icons.chevron_right_rounded),
+            ),
+          ],
+        ),
         header: [
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
-            child: Row(children: [
-              for (var k = 0; k < _steps.length; k++)
-                Padding(
-                  padding: const EdgeInsets.only(right: 6),
-                  child: ChoiceChip(
-                    label: Text('${k + 1}. ${_steps[k].title}'),
-                    selected: k == _i,
-                    onSelected: (_) => _go(k),
+            child: Row(
+              children: [
+                for (var k = 0; k < _steps.length; k++)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 6),
+                    child: ChoiceChip(label: Text('${k + 1}. ${_steps[k].title}'), selected: k == _i, onSelected: (_) => _go(k)),
                   ),
-                ),
-            ]),
+              ],
+            ),
           ),
           const SizedBox(height: 10),
           Text(step.title, style: t.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
@@ -313,7 +326,11 @@ class _TopicScreenState extends State<TopicScreen> {
         ],
         footer: [
           const SectionTitle('Referencias'),
-          for (final r in topic.references) Padding(padding: const EdgeInsets.only(bottom: 4), child: Text('• $r', style: t.bodySmall)),
+          for (final r in topic.references)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: Text('• $r', style: t.bodySmall),
+            ),
           const SizedBox(height: 8),
           const DisclaimerBanner(atlasDisclaimer),
         ],
@@ -344,8 +361,12 @@ class _ModelViewerScreenState extends ConsumerState<ModelViewerScreen> {
     _name = '${doc.data['name']}';
     final blob = await ref.read(blobStoreProvider).get('${doc.data['blobId']}');
     if (blob == null) throw ModelImportException('No se encontró el archivo del modelo.');
-    final mesh = await compute(_parseStored, blob.bytes);
-    return Scene3D(parts: [ScenePart('model', mesh, _modelLayers.first.color, surface: Surface.composite)], layers: _modelLayers, frameExclude: const {});
+    final (mesh, colors) = await compute(_parseStored, blob.bytes);
+    return Scene3D(
+      parts: [ScenePart('model', mesh, _modelLayers.first.color, surface: Surface.composite, colors: colors)],
+      layers: _modelLayers,
+      frameExclude: const {},
+    );
   }
 
   @override
@@ -370,10 +391,18 @@ class _ModelViewerScreenState extends ConsumerState<ModelViewerScreen> {
             ],
           );
         }
-        return Scaffold(appBar: AppBar(title: Text(_name)), body: body);
+        return Scaffold(
+          appBar: AppBar(title: Text(_name)),
+          body: body,
+        );
       },
     );
   }
 }
 
-Mesh _parseStored(Uint8List bytes) => parseModel('modelo.stl', bytes);
+/// Lee el modelo guardado y calcula su sombreado de pliegues (oclusión ambiental).
+(Mesh, Float32List) _parseStored(Uint8List bytes) {
+  final mesh = parseModel('modelo.stl', bytes);
+  final base = rgbOf(_modelLayers.first.color.toARGB32());
+  return (mesh, shadeCavities(mesh, paintVertices(mesh, (x, y, z) => base), strength: 0.5));
+}

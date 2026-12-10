@@ -2,12 +2,16 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:hada_dent/core/content/teeth.dart';
 import 'package:hada_dent/core/content/user_guide.dart';
 import 'package:hada_dent/features/atlas3d/engine/materials.dart';
 import 'package:hada_dent/features/atlas3d/engine/mesh.dart';
+import 'package:hada_dent/features/atlas3d/atlas_stage.dart';
 import 'package:hada_dent/features/atlas3d/engine/model_import.dart';
+import 'package:hada_dent/features/atlas3d/engine/renderer.dart';
 import 'package:hada_dent/features/atlas3d/models/procedures.dart';
+import 'package:hada_dent/features/atlas3d/models/tissue_info.dart';
 import 'package:hada_dent/features/atlas3d/models/tooth_model.dart';
 
 Mesh _cube() => loftAlong(1, (s) => (s * 2 - 1, 0, 0, 1, 1), segments: 4, n: 2);
@@ -182,6 +186,94 @@ void main() {
       expect(s.triangleCount, greaterThan(500));
       expect(() => parseModel('x.ply', Uint8List(10)), throwsA(isA<ModelImportException>()));
       expect(() => parseModel('x.obj', Uint8List.fromList(utf8.encode('v 0 0 0\n'))), throwsA(isA<ModelImportException>()));
+    });
+  });
+
+  group('Modo explorar', () {
+    test('concavidad: positiva en un surco y negativa en una cresta', () {
+      // Superficie en "V" (surco a lo largo de y en x = 0) muestreada en rejilla.
+      Mesh grid(double Function(double x) h) {
+        final mb = MeshBuilder();
+        final rows = <List<int>>[];
+        for (var i = 0; i <= 10; i++) {
+          final x = -1 + i / 5;
+          rows.add([for (var j = 0; j <= 4; j++) mb.vertex(x, j - 2.0, h(x))]);
+        }
+        for (var i = 0; i < 10; i++) {
+          for (var j = 0; j < 4; j++) {
+            final a = rows[i][j], b = rows[i + 1][j], c = rows[i + 1][j + 1], d = rows[i][j + 1];
+            mb.tri(a, b, c);
+            mb.tri(a, c, d);
+          }
+        }
+        return mb.build();
+      }
+
+      final groove = grid((x) => x.abs()), ridge = grid((x) => -x.abs());
+      final mid = 5 * 5 + 2; // vértice central (x = 0, y = 0)
+      expect(groove.normals[mid * 3 + 2], greaterThan(0), reason: 'normales hacia +z');
+      expect(groove.cavity(smooth: 0)[mid], greaterThan(0.05));
+      expect(ridge.cavity(smooth: 0)[mid], lessThan(-0.05));
+    });
+
+    test('cada tejido de la escena anatómica tiene ficha con medidas', () {
+      final m = ToothModel(36);
+      for (final l in ToothModel.layerDefs) {
+        final d = tissueDetail(l.id, tooth: m);
+        expect(d, isNotNull, reason: l.id);
+        expect(d!.summary.length, greaterThan(40));
+        expect(d.histology, isNotEmpty, reason: l.id);
+        expect(d.facts, isNotEmpty, reason: l.id);
+        expect(d.micro, isNotNull, reason: l.id);
+      }
+      // Medidas propias de la pieza: conductos del 36.
+      final pulp = tissueDetail('pulp', tooth: m)!;
+      expect(pulp.facts.first.$2, contains('3'));
+      expect(tissueDetail('desconocida'), isNull);
+    });
+
+    test('encuadre por capa y selección por toque', () {
+      final scene = ToothModel(11).anatomyScene();
+      final whole = scene.frame(), pulp = scene.layerFrame('pulp')!;
+      expect(pulp.$4, lessThan(whole.$4 * 1.2));
+      expect(scene.layerFrame('no-existe'), isNull);
+
+      final pick = PickBuffer()
+        ..pos = Float32List.fromList([0, 0, 10, 0, 0, 10, 0, 0, 10, 0, 0, 10])
+        ..layer = ['bone', 'enamel']
+        ..opacity = Float32List.fromList([1, 1])
+        ..count = 2;
+      expect(pick.hit(const Offset(2, 2)), 'enamel', reason: 'gana el último dibujado (el más cercano)');
+      pick.opacity[1] = 0.3;
+      expect(pick.hit(const Offset(2, 2)), 'bone', reason: 'se prefiere la parte sólida a la translúcida de delante');
+      pick
+        ..opacity[0] = 0.3
+        ..opacity[1] = 0.05;
+      expect(pick.hit(const Offset(2, 2)), 'bone', reason: 'las capas casi transparentes no se eligen');
+      expect(pick.hit(const Offset(20, 20)), isNull);
+    });
+
+    testWidgets('elegir un tejido muestra su ficha y se puede cerrar', (tester) async {
+      tester.view.physicalSize = const Size(1280, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final m = ToothModel(36);
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(body: AtlasStage(scene: m.anatomyScene(), detailFor: (l) => tissueDetail(l, tooth: m))),
+      ));
+      await tester.pump();
+      expect(find.text('Toca una parte para verla a detalle'), findsOneWidget);
+      await tester.tap(find.widgetWithText(ChoiceChip, 'Dentina'));
+      for (var i = 0; i < 4; i++) {
+        await tester.pump(const Duration(milliseconds: 500));
+      }
+      expect(find.text('Histología'), findsOneWidget);
+      expect(find.textContaining('Túbulos dentinarios'), findsWidgets);
+      await tester.tap(find.byTooltip('Salir del detalle').first);
+      for (var i = 0; i < 4; i++) {
+        await tester.pump(const Duration(milliseconds: 500));
+      }
+      expect(find.text('Histología'), findsNothing);
     });
   });
 

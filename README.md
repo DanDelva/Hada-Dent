@@ -62,9 +62,9 @@ La Biblioteca puede importar documentos directamente desde **Google Drive** (sol
 
 ## Estado verificado
 
-- `flutter test` (75 pruebas): almacenamiento, sincronización (convergencia, conflictos, reintentos,
+- `flutter test` (79 pruebas): almacenamiento, sincronización (convergencia, conflictos, reintentos,
   paginación), lógica de módulos, Atlas 3D (geometría de las 32 piezas con medidas de Wheeler,
-  raíces y conductos, 33 pasos de procedimientos, importación STL/OBJ/GLB) y recorrido de **todas las pantallas** sin red ni IA en escritorio
+  raíces y conductos, 33 pasos de procedimientos, importación STL/OBJ/GLB, modo explorar) y recorrido de **todas las pantallas** sin red ni IA en escritorio
   (1280 px) y móvil (390 px).
 - `dart analyze`: sin observaciones.
 - `flutter build web --no-web-resources-cdn`: compila; probado en Chromium (onboarding, panel,

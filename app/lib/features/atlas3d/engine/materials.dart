@@ -9,6 +9,9 @@ import 'mesh.dart';
 /// - [wrap]: iluminación "envolvente" que imita la dispersión de luz bajo la
 ///   superficie de tejidos translúcidos (esmalte, encía, pulpa).
 /// - [rim] y [rimColor]: halo en los bordes (translucidez del esmalte, mucosa).
+/// - [reflect]: reflejo del entorno de estudio (ventanas de luz) con efecto
+///   Fresnel: casi invisible de frente y más intenso en los bordes. Es lo que
+///   hace que el esmalte húmedo, la cerámica y el metal se vean "reales".
 class Surface {
   const Surface({
     this.gloss = 0.12,
@@ -19,21 +22,25 @@ class Surface {
     this.rimColor = (1.0, 1.0, 1.0),
     this.metal = false,
     this.ambient = 0,
+    this.reflect = 0,
   });
+
+  final double reflect;
 
   /// Luz ambiental extra (interiores de cavidades y cortes, que si no quedan en sombra).
   final double ambient;
 
-  Surface copyWith({double? wrap, double? ambient, double? gloss}) => Surface(
-        gloss: gloss ?? this.gloss,
-        shininess: shininess,
-        sheen: sheen,
-        wrap: wrap ?? this.wrap,
-        rim: rim,
-        rimColor: rimColor,
-        metal: metal,
-        ambient: ambient ?? this.ambient,
-      );
+  Surface copyWith({double? wrap, double? ambient, double? gloss, double? reflect}) => Surface(
+    gloss: gloss ?? this.gloss,
+    shininess: shininess,
+    sheen: sheen,
+    wrap: wrap ?? this.wrap,
+    rim: rim,
+    rimColor: rimColor,
+    metal: metal,
+    ambient: ambient ?? this.ambient,
+    reflect: reflect ?? this.reflect,
+  );
 
   final double gloss, shininess, sheen, wrap, rim;
   final (double, double, double) rimColor;
@@ -41,20 +48,28 @@ class Surface {
   /// En metales el brillo toma el color del material.
   final bool metal;
 
-  static const enamel = Surface(gloss: 0.5, shininess: 70, sheen: 0.1, wrap: 0.35, rim: 0.3, rimColor: (0.8, 0.87, 0.97));
-  static const dentin = Surface(gloss: 0.1, shininess: 18, sheen: 0.04, wrap: 0.25, rim: 0.06, rimColor: (1, 0.95, 0.8));
-  static const pulp = Surface(gloss: 0.25, shininess: 30, sheen: 0.08, wrap: 0.55, rim: 0.18, rimColor: (1, 0.55, 0.55));
-  static const cementum = Surface(gloss: 0.05, shininess: 12, sheen: 0.03, wrap: 0.2, rim: 0.05);
-  static const soft = Surface(gloss: 0.12, shininess: 20, sheen: 0.05, wrap: 0.5, rim: 0.12, rimColor: (1, 0.7, 0.7));
-  static const bone = Surface(gloss: 0.03, shininess: 8, sheen: 0.02, wrap: 0.2, rim: 0.04);
-  static const gingiva = Surface(gloss: 0.32, shininess: 42, sheen: 0.1, wrap: 0.55, rim: 0.2, rimColor: (1, 0.72, 0.72));
-  static const metallic = Surface(gloss: 0.9, shininess: 90, sheen: 0.25, wrap: 0, rim: 0.12, metal: true);
-  static const composite = Surface(gloss: 0.45, shininess: 60, sheen: 0.08, wrap: 0.3, rim: 0.15, rimColor: (0.95, 0.92, 0.85));
-  static const ceramic = Surface(gloss: 0.7, shininess: 95, sheen: 0.12, wrap: 0.3, rim: 0.25, rimColor: (0.85, 0.9, 0.98));
-  static const rubber = Surface(gloss: 0.2, shininess: 26, sheen: 0.05, wrap: 0.3, rim: 0.06);
+  static const enamel = Surface(gloss: 0.42, shininess: 80, sheen: 0.08, wrap: 0.35, rim: 0.26, rimColor: (0.8, 0.87, 0.97), reflect: 0.55);
+  static const dentin = Surface(gloss: 0.1, shininess: 18, sheen: 0.04, wrap: 0.25, rim: 0.06, rimColor: (1, 0.95, 0.8), reflect: 0.08);
+  static const pulp = Surface(gloss: 0.25, shininess: 30, sheen: 0.08, wrap: 0.55, rim: 0.18, rimColor: (1, 0.55, 0.55), reflect: 0.2);
+  static const cementum = Surface(gloss: 0.05, shininess: 12, sheen: 0.03, wrap: 0.2, rim: 0.05, reflect: 0.05);
+  static const soft = Surface(gloss: 0.12, shininess: 20, sheen: 0.05, wrap: 0.5, rim: 0.12, rimColor: (1, 0.7, 0.7), reflect: 0.15);
+  static const bone = Surface(gloss: 0.03, shininess: 8, sheen: 0.02, wrap: 0.2, rim: 0.04, reflect: 0.03);
+  static const gingiva = Surface(gloss: 0.28, shininess: 46, sheen: 0.1, wrap: 0.55, rim: 0.2, rimColor: (1, 0.72, 0.72), reflect: 0.3);
+  static const metallic = Surface(gloss: 0.75, shininess: 90, sheen: 0.2, wrap: 0, rim: 0.1, metal: true, reflect: 0.95);
+  static const composite = Surface(
+    gloss: 0.4,
+    shininess: 60,
+    sheen: 0.08,
+    wrap: 0.3,
+    rim: 0.15,
+    rimColor: (0.95, 0.92, 0.85),
+    reflect: 0.4,
+  );
+  static const ceramic = Surface(gloss: 0.6, shininess: 95, sheen: 0.12, wrap: 0.3, rim: 0.25, rimColor: (0.85, 0.9, 0.98), reflect: 0.7);
+  static const rubber = Surface(gloss: 0.2, shininess: 26, sheen: 0.05, wrap: 0.3, rim: 0.06, reflect: 0.12);
   static const matte = Surface(gloss: 0.05, shininess: 10, sheen: 0.02, wrap: 0.25, rim: 0.03);
-  static const fluid = Surface(gloss: 0.85, shininess: 80, sheen: 0.15, wrap: 0.4, rim: 0.4, rimColor: (0.75, 0.9, 1));
-  static const plastic = Surface(gloss: 0.35, shininess: 40, sheen: 0.06, wrap: 0.15, rim: 0.08);
+  static const fluid = Surface(gloss: 0.8, shininess: 80, sheen: 0.15, wrap: 0.4, rim: 0.4, rimColor: (0.75, 0.9, 1), reflect: 0.7);
+  static const plastic = Surface(gloss: 0.35, shininess: 40, sheen: 0.06, wrap: 0.15, rim: 0.08, reflect: 0.25);
 }
 
 // ------------------------------------------------------------------ ruido
@@ -78,11 +93,7 @@ double noise3(double x, double y, double z) {
   final c010 = _rand(xi, yi + 1, zi), c110 = _rand(xi + 1, yi + 1, zi);
   final c001 = _rand(xi, yi, zi + 1), c101 = _rand(xi + 1, yi, zi + 1);
   final c011 = _rand(xi, yi + 1, zi + 1), c111 = _rand(xi + 1, yi + 1, zi + 1);
-  return lerp(
-    lerp(lerp(c000, c100, xf), lerp(c010, c110, xf), yf),
-    lerp(lerp(c001, c101, xf), lerp(c011, c111, xf), yf),
-    zf,
-  );
+  return lerp(lerp(lerp(c000, c100, xf), lerp(c010, c110, xf), yf), lerp(lerp(c001, c101, xf), lerp(c011, c111, xf), yf), zf);
 }
 
 /// Ruido fractal (varias octavas) en [0, 1].
@@ -125,6 +136,20 @@ Float32List paintVertices(Mesh mesh, Rgb Function(double x, double y, double z) 
     out[i + 2] = b;
   }
   return out;
+}
+
+/// Oclusión ambiental aproximada: oscurece pliegues (fisuras, furcas, surcos)
+/// y aclara apenas las crestas, a partir de la concavidad de la malla.
+Float32List shadeCavities(Mesh mesh, Float32List colors, {double strength = 0.42}) {
+  final cav = mesh.cavity();
+  for (var v = 0; v < cav.length; v++) {
+    final c = cav[v];
+    final f = c > 0 ? 1 - strength * smoothstep(0.01, 0.18, c) : 1 + 0.07 * smoothstep(0.01, 0.18, -c);
+    colors[v * 3] *= f;
+    colors[v * 3 + 1] *= f;
+    colors[v * 3 + 2] *= f;
+  }
+  return colors;
 }
 
 /// Variación sutil para que un material liso no se vea plano.

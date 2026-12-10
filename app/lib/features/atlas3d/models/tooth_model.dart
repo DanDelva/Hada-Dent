@@ -99,6 +99,7 @@ class ToothModel {
   final double detail;
   late final ToothDims dims;
   late final double crownLen, rootLen;
+
   /// Forma de la corona: exponente de la superelipse (n), altura del contorno
   /// máximo MD (tc) y VL (tb), convergencia oclusal (kmd, kbl), espesor de
   /// esmalte axial y oclusal, y profundidad de la fosa central.
@@ -134,12 +135,12 @@ class ToothModel {
         cusps = up
             ? [const Cusp('Cúspide vestibular', 0, 0.42, 1), Cusp('Cúspide palatina', 0, -0.42, p == 5 ? 0.95 : 0.85)]
             : (p == 4
-                ? const [Cusp('Cúspide vestibular', 0, 0.36, 1), Cusp('Cúspide lingual', 0, -0.48, 0.42, 0.26)]
-                : const [
-                    Cusp('Cúspide vestibular', 0, 0.4, 1),
-                    Cusp('Cúspide mesiolingual', 0.32, -0.45, 0.78, 0.28),
-                    Cusp('Cúspide distolingual', -0.32, -0.45, 0.66, 0.26),
-                  ]);
+                  ? const [Cusp('Cúspide vestibular', 0, 0.36, 1), Cusp('Cúspide lingual', 0, -0.48, 0.42, 0.26)]
+                  : const [
+                      Cusp('Cúspide vestibular', 0, 0.4, 1),
+                      Cusp('Cúspide mesiolingual', 0.32, -0.45, 0.78, 0.28),
+                      Cusp('Cúspide distolingual', -0.32, -0.45, 0.66, 0.26),
+                    ]);
       case ToothClass.molar:
         shape = (n: 2.8, tc: 0.66, kmd: 0.12, tb: 0.3, kbl: 0.32, eAx: 1.5, eOcc: 2.2, fossa: 2.4);
         cusps = up
@@ -171,15 +172,31 @@ class ToothModel {
         final short = p == 8 ? 1.5 : 0.0;
         trunk = 4.0;
         roots = [
-          RootDef('Raíz mesiovestibular', ra * 0.48, rb * 0.42, ra * (0.48 + 0.12 * spread), rb * (0.42 + 0.22 * spread),
-              rootLen - 1 - short, ra * 0.42, rb * 0.5, [
-            const ('MV1', 0, 0.9),
-            if (p == 6) const ('MV2', 0, -0.9),
+          RootDef(
+            'Raíz mesiovestibular',
+            ra * 0.48,
+            rb * 0.42,
+            ra * (0.48 + 0.12 * spread),
+            rb * (0.42 + 0.22 * spread),
+            rootLen - 1 - short,
+            ra * 0.42,
+            rb * 0.5,
+            [const ('MV1', 0, 0.9), if (p == 6) const ('MV2', 0, -0.9)],
+          ),
+          RootDef(
+            'Raíz distovestibular',
+            -ra * 0.5,
+            rb * 0.42,
+            -ra * (0.5 + 0.18 * spread),
+            rb * (0.42 + 0.2 * spread),
+            rootLen - 1.5 - short,
+            ra * 0.36,
+            rb * 0.4,
+            const [('DV', 0, 0)],
+          ),
+          RootDef('Raíz palatina', 0, -rb * 0.45, 0, -rb * (0.45 + 0.4 * spread), rootLen - short, ra * 0.46, rb * 0.42, const [
+            ('Palatino', 0, 0),
           ]),
-          RootDef('Raíz distovestibular', -ra * 0.5, rb * 0.42, -ra * (0.5 + 0.18 * spread), rb * (0.42 + 0.2 * spread),
-              rootLen - 1.5 - short, ra * 0.36, rb * 0.4, const [('DV', 0, 0)]),
-          RootDef('Raíz palatina', 0, -rb * 0.45, 0, -rb * (0.45 + 0.4 * spread), rootLen - short, ra * 0.46, rb * 0.42,
-              const [('Palatino', 0, 0)]),
         ];
       case (false, 6 || 7 || 8):
         final spread = p == 6 ? 1.0 : (p == 7 ? 0.6 : 0.3);
@@ -189,8 +206,9 @@ class ToothModel {
             ('MV', 0, 1.3),
             ('ML', 0, -1.3),
           ]),
-          RootDef('Raíz distal', -ra * 0.52, 0, -ra * (0.52 + 0.22 * spread), 0, rootLen - 0.8, ra * 0.4, rb * 0.78,
-              const [('Distal', 0, 0)]),
+          RootDef('Raíz distal', -ra * 0.52, 0, -ra * (0.52 + 0.22 * spread), 0, rootLen - 0.8, ra * 0.4, rb * 0.78, const [
+            ('Distal', 0, 0),
+          ]),
         ];
       default:
         trunk = 0;
@@ -336,33 +354,35 @@ class ToothModel {
     final rings = (22 * detail).round().clamp(8, 30);
     final seg = (_seg * 0.8).round();
     if (multiRoot) {
+      // Tronco radicular: pared y techo de la furca por separado (sin
+      // promediar normales en la arista) y con triángulos pequeños.
+      double wa(double s) => (dims.mdc / 2 * (1 - 0.06 * s) + grow) * shrink;
+      double wb(double s) => (dims.blc / 2 * (1 - 0.06 * s) + grow) * shrink;
       out.add(loftAlong(
-        6,
-        (s) => (
-          zTop + (-trunk - zTop) * s,
-          0,
-          0,
-          (dims.mdc / 2 * (1 - 0.06 * s) + grow) * shrink,
-          (dims.blc / 2 * (1 - 0.06 * s) + grow) * shrink,
-        ),
+        8,
+        (s) => (zTop + (-trunk - zTop) * s, 0, 0, wa(s), wb(s)),
         segments: seg,
         n: n,
         capStart: false,
+        capEnd: false,
       ));
+      out.add(disk(-trunk, wa(1), wb(1), n, segments: seg, rings: 7, up: false));
     }
     for (final r in roots) {
       // Una sola raíz: comienza en zTop (p. ej. el ligamento empieza bajo la cresta).
       final s0 = multiRoot ? 0.0 : (-zTop / (r.len + grow)).clamp(0.0, 0.5);
-      out.add(loftAlong(
-        rings,
-        (s) {
-          final (z, cx, cy, a, b) = rootAt(r, s0 + (1 - s0) * s, grow: grow);
-          return (s == 0 && !multiRoot ? zTop : z, cx, cy, a * shrink, b * shrink);
-        },
-        segments: seg,
-        n: multiRoot ? 2.2 : n,
-        capStart: false,
-      ));
+      out.add(
+        loftAlong(
+          rings,
+          (s) {
+            final (z, cx, cy, a, b) = rootAt(r, s0 + (1 - s0) * s, grow: grow);
+            return (s == 0 && !multiRoot ? zTop : z, cx, cy, a * shrink, b * shrink);
+          },
+          segments: seg,
+          n: multiRoot ? 2.2 : n,
+          capStart: false,
+        ),
+      );
     }
     return Mesh.merge(out);
   }
@@ -391,7 +411,8 @@ class ToothModel {
   // ---------------------------------------------------------------- pulpa
 
   double get pulpFloor => multiRoot ? -trunk * 0.35 : -1.5;
-  double get pulpRoof => crownLen *
+  double get pulpRoof =>
+      crownLen *
       switch (cls) {
         ToothClass.incisor || ToothClass.canine => 0.42,
         ToothClass.premolar => 0.3,
@@ -400,11 +421,11 @@ class ToothModel {
       };
 
   (double, double) get _pulpWidths => switch (cls) {
-        ToothClass.incisor => (dims.mdc * 0.26, dims.blc * 0.15),
-        ToothClass.canine => (dims.mdc * 0.2, dims.blc * 0.2),
-        ToothClass.premolar => (dims.mdc * 0.17, dims.blc * 0.3),
-        ToothClass.molar => (dims.mdc * 0.28, dims.blc * 0.25),
-      };
+    ToothClass.incisor => (dims.mdc * 0.26, dims.blc * 0.15),
+    ToothClass.canine => (dims.mdc * 0.2, dims.blc * 0.2),
+    ToothClass.premolar => (dims.mdc * 0.17, dims.blc * 0.3),
+    ToothClass.molar => (dims.mdc * 0.28, dims.blc * 0.25),
+  };
 
   double _pulpHorns(double u, double v) {
     switch (cls) {
@@ -449,7 +470,9 @@ class ToothModel {
       for (var k = 0; k < seg; k++) {
         final th = 2 * math.pi * k / seg;
         final (ux, uy) = superellipse(th, 1, 1, multiRoot ? 2.6 : 2.2);
-        ring.add(mb.vertex(ux * s * pa * scale, uy * s * pb * scale, roof + 0.4 * (1 - s * s) + _pulpHorns(ux * s * 1.4, uy * s * 1.4) * scale));
+        ring.add(
+          mb.vertex(ux * s * pa * scale, uy * s * pb * scale, roof + 0.4 * (1 - s * s) + _pulpHorns(ux * s * 1.4, uy * s * 1.4) * scale),
+        );
       }
       rings.add(ring);
     }
@@ -498,52 +521,125 @@ class ToothModel {
     return r0 * (1 - 0.72 * s) + 0.08;
   }
 
-  Mesh canals({double widen = 1}) => Mesh.merge([
-        for (final (name, path) in canalPaths()) tube(path, (s) => canalRadius(name, s) * widen, segments: 10),
-      ]);
+  Mesh canals({double widen = 1}) =>
+      Mesh.merge([for (final (name, path) in canalPaths()) tube(path, (s) => canalRadius(name, s) * widen, segments: 10)]);
 
   // ---------------------------------------------------------------- periodonto
 
   double get maxRootLen => roots.map((r) => r.len).reduce(math.max);
 
+  /// Semiancho mesiodistal del bloque de hueso (caras cortadas a mitad del
+  /// espacio con los dientes vecinos).
+  double get boneHalfMd => dims.md / 2 + 0.6;
+
+  /// Contorno externo del proceso alveolar a [depth] mm bajo la cresta: la
+  /// cortical es delgada en la cresta y el proceso se ensancha hacia apical.
+  (double, double) boneWidths(double depth) => (boneHalfMd, dims.blc / 2 + 0.9 + 1.4 * smoothstepD(0, 9, depth));
+
+  /// Altura del festoneado (mm) en las caras proximales: la cresta ósea y la
+  /// encía suben entre los dientes siguiendo la curvatura de la unión
+  /// amelocementaria (mayor en anteriores que en molares).
+  double get scallopHeight => switch (cls) {
+    ToothClass.incisor => 2.6,
+    ToothClass.canine => 2.2,
+    ToothClass.premolar => 1.6,
+    ToothClass.molar => 1.1,
+  };
+
+  /// 0 en vestibular/lingual y 1 en las caras proximales.
+  double proximal(double x) => smoothstepD(0.3, 0.95, (x / boneHalfMd).abs());
+
+  /// Altura de la cresta ósea en (x, y).
+  double crestAt(double x, double y, double crest) => crest + 0.85 * scallopHeight * proximal(x);
+
+  /// Proceso alveolar como bloque: caras mesial y distal planas (cortadas),
+  /// corticales vestibular y lingual redondeadas, cresta festoneada y alvéolo
+  /// abierto donde pasa la raíz.
   Mesh bone({double crest = -1.8, Volume? minus}) {
-    final a = dims.md / 2 + 1.0, b = dims.blc / 2 + 1.7;
     final bottom = -(maxRootLen + 3.5);
-    var m = loftAlong(
-      10,
-      (s) => (crest + (bottom - crest) * s, 0, 0, a, b),
-      segments: (_seg * 1.2).round(),
-      n: 4,
-      capRings: 7,
+    final base = loftAlong(
+      24,
+      (s) {
+        final z = crest + (bottom - crest) * s;
+        final (a, b) = boneWidths(crest - z);
+        return (z, 0, 0, a, b);
+      },
+      segments: (_seg * 1.4).round(),
+      n: 9,
+      ny: 2.3,
+      capRings: 8,
     );
+    // Festoneado: se elevan la tapa y la parte alta de las caras proximales.
+    final pos = Float32List.fromList(base.positions);
+    for (var i = 0; i < pos.length; i += 3) {
+      final z = pos[i + 2];
+      final w = smoothstepD(crest - 4, crest, z);
+      pos[i + 2] = z + (crestAt(pos[i], pos[i + 1], crest) - crest) * w;
+    }
+    var m = Mesh(pos, base.indices);
     // Alvéolo: la tapa superior del hueso se abre donde pasa la raíz.
-    m = m.carve((x, y, z) => z < crest - 0.01 || !insideRoot(x, y, math.min(crest, -0.05), grow: 0.2));
+    final socketZ = math.min(crest, -0.05);
+    m = m.carve((x, y, z) => z < crestAt(x, y, crest) - 0.05 || !insideRoot(x, y, socketZ, grow: 0.2));
     if (minus != null) m = m.carve((x, y, z) => !minus.contains(x, y, z));
     return m;
   }
 
+  /// Encía: margen festoneado que sigue el cuello (con papilas proximales),
+  /// borde en filo de cuchillo y cobertura del proceso alveolar.
   Mesh gingiva({double margin = 1.0, double crest = -1.8, double swell = 0, double recession = 0}) {
     final top = margin - recession;
-    final t = (math.max(top, 0) / crownLen).clamp(0.0, 1.0);
-    final (ca, cb) = top >= 0 ? crownWidths(t) : (dims.mdc / 2, dims.blc / 2);
-    final ba = dims.md / 2 + 1.0 + 0.9 + swell, bb = dims.blc / 2 + 1.7 + 0.9 + swell;
-    final rings = [
-      (top, ca + 0.08, cb + 0.08, n),
-      (top - 0.5, ca + 0.9 + swell, cb + 0.9 + swell, n),
-      (crest + 0.3, ba, bb, 3.2),
-      (crest - 3.5, ba, bb, 4.0),
-    ];
-    final seg = (_seg * 0.8).round();
-    final mb = MeshBuilder();
-    final all = <List<int>>[];
-    for (final (z, a, b, e) in rings.reversed) {
-      final ring = <int>[];
+    final seg = (_seg * 1.2).round();
+    final pap = scallopHeight * (1 - 0.5 * (recession / 3).clamp(0.0, 1.0));
+    // Puntos de cada nivel: 3 = sobre el hueso (dz bajo la cresta), 2 = sobre
+    // la cresta, 1 = encía marginal externa, 0 = margen en filo.
+    List<(double, double, double)> level(int kind, double dz) {
+      final pts = <(double, double, double)>[];
       for (var k = 0; k < seg; k++) {
-        final (x, y) = superellipse(2 * math.pi * k / seg, a, b, e);
-        ring.add(mb.vertex(x, y, z));
+        final th = 2 * math.pi * k / seg;
+        final (ux, uy) = superellipse(th, 1, 1, n);
+        // Factor proximal según el ángulo (1 en mesial y distal).
+        final pf = smoothstepD(0.45, 0.97, ux.abs());
+        final zm = top + pap * pf; // margen gingival en este punto
+        if (kind <= 1) {
+          final z = kind == 0 ? zm : zm - 0.45 - 0.5 * pf;
+          final t = (math.max(z, 0) / crownLen).clamp(0.0, 1.0);
+          final (ca, cb) = z >= 0 ? crownWidths(t) : (dims.mdc / 2, dims.blc / 2);
+          final off = kind == 0 ? 0.06 : 0.75 + swell;
+          // Sin pasar el corte mesial/distal del bloque (evita pliegues).
+          final gx = (ux * (ca + off)).clamp(-boneHalfMd - 0.25, boneHalfMd + 0.25);
+          pts.add((gx, uy * (cb + off), z));
+        } else {
+          final (a, b) = boneWidths(math.max(-dz, 0));
+          // En mesial y distal la encía cubre el corte del bloque con poco grosor.
+          final (bx, by) = superellipse2(th, a + 0.3, b + 0.9 + swell, 9, 2.3);
+          final zc = crestAt(bx, by, crest);
+          final z = kind == 2 ? math.min(zc + 0.3, zm - 1.2) : crest + dz + (zc - crest) * smoothstepD(-3.5, -1.0, dz) * 0.6;
+          pts.add((bx, by, z));
+        }
       }
-      all.add(ring);
+      return pts;
     }
+
+    List<(double, double, double)> mix(List<(double, double, double)> a, List<(double, double, double)> b, double t) => [
+          for (var k = 0; k < a.length; k++)
+            (a[k].$1 + (b[k].$1 - a[k].$1) * t, a[k].$2 + (b[k].$2 - a[k].$2) * t, a[k].$3 + (b[k].$3 - a[k].$3) * t),
+        ];
+
+    final l2 = level(2, 0.3), l1 = level(1, 0);
+    // De abajo (mucosa) hacia arriba (margen), con anillos intermedios para
+    // que los triángulos sean pequeños (mejor orden de dibujo).
+    final levels = [
+      for (final dz in [-4.2, -3.5, -2.8, -2.1, -1.4, -0.7]) level(3, dz),
+      l2,
+      mix(l2, l1, 0.33),
+      mix(l2, l1, 0.66),
+      l1,
+      level(0, 0),
+    ];
+    final mb = MeshBuilder();
+    final all = [
+      for (final lv in levels) [for (final (x, y, z) in lv) mb.vertex(x, y, z)],
+    ];
     mb.loft(all);
     return mb.build();
   }
@@ -584,7 +680,8 @@ class ToothModel {
   late final Mesh enamelMesh = _crown();
   late final Mesh dentinCrownMesh = _crown(inset: eAx, occlusalInset: eOcc);
   late final Mesh rootMesh = _roots();
-  late final Mesh rootDentinMesh = _roots(shrink: 0.95, zTop: -0.05);
+  // La dentina radicular continúa la coronaria sin escalón en el cuello.
+  late final Mesh rootDentinMesh = _roots(shrink: 1 - 0.1 * eAx / (dims.mdc / 2), zTop: 0);
   late final Mesh pulpMesh = pulpChamber();
   late final Mesh canalMesh = canals();
   late final Mesh pdlMesh = _roots(grow: 0.22, zTop: -1.5);
@@ -641,6 +738,12 @@ class ToothModel {
   }
 }
 
+/// Interpolación suave entre [e0] y [e1] (0 a 1).
+double smoothstepD(double e0, double e1, double x) {
+  final t = ((x - e0) / (e1 - e0)).clamp(0.0, 1.0);
+  return t * t * (3 - 2 * t);
+}
+
 /// Volumen para restar material (caries, preparaciones, accesos).
 abstract class Volume {
   const Volume();
@@ -670,14 +773,18 @@ class PrismVolume extends Volume {
   final double taper;
   double _f(double z) => taper + (1 - taper) * ((z - z0) / (z1 - z0)).clamp(0.0, 1.0);
   @override
-  bool contains(double x, double y, double z) =>
-      z >= z0 && z <= z1 && insideSuperellipse(x - cx, y - cy, ra * _f(z), rb * _f(z), n);
+  bool contains(double x, double y, double z) => z >= z0 && z <= z1 && insideSuperellipse(x - cx, y - cy, ra * _f(z), rb * _f(z), n);
 
   @override
-  Mesh surface() => loftAlong(8, (s) {
-        final z = z0 + (z1 - z0) * s;
-        return (z, cx, cy, ra * _f(z), rb * _f(z));
-      }, segments: 40, n: n);
+  Mesh surface() => loftAlong(
+    8,
+    (s) {
+      final z = z0 + (z1 - z0) * s;
+      return (z, cx, cy, ra * _f(z), rb * _f(z));
+    },
+    segments: 40,
+    n: n,
+  );
 }
 
 extension MeshWinding on Mesh {

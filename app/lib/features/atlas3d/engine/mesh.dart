@@ -158,6 +158,80 @@ class Mesh {
     return Mesh(p, idx, n);
   }
 
+  /// Concavidad por vértice (positiva en surcos, fisuras y furcas; negativa
+  /// en crestas y bordes), relativa al tamaño de la malla local. Se usa como
+  /// oclusión ambiental aproximada: los pliegues reciben menos luz.
+  Float32List cavity({int smooth = 2}) {
+    final nv = vertexCount;
+    final sum = Float64List(nv * 3), edge = Float64List(nv);
+    final cnt = Int32List(nv);
+    final p = positions;
+    void add(int v, int o) {
+      final dx = p[o * 3] - p[v * 3], dy = p[o * 3 + 1] - p[v * 3 + 1], dz = p[o * 3 + 2] - p[v * 3 + 2];
+      sum[v * 3] += dx;
+      sum[v * 3 + 1] += dy;
+      sum[v * 3 + 2] += dz;
+      edge[v] += math.sqrt(dx * dx + dy * dy + dz * dz);
+      cnt[v]++;
+    }
+
+    for (var t = 0; t < indices.length; t += 3) {
+      final a = indices[t], b = indices[t + 1], c = indices[t + 2];
+      add(a, b);
+      add(a, c);
+      add(b, a);
+      add(b, c);
+      add(c, a);
+      add(c, b);
+    }
+    // Bordes abiertos (aristas de un solo triángulo): ahí la estimación no es
+    // fiable, así que esos vértices no se oscurecen.
+    final edgeUse = <int, int>{};
+    void count(int a, int b) {
+      final k = a < b ? a * nv + b : b * nv + a;
+      edgeUse[k] = (edgeUse[k] ?? 0) + 1;
+    }
+
+    for (var t = 0; t < indices.length; t += 3) {
+      count(indices[t], indices[t + 1]);
+      count(indices[t + 1], indices[t + 2]);
+      count(indices[t + 2], indices[t]);
+    }
+    final border = Uint8List(nv);
+    edgeUse.forEach((k, n) {
+      if (n == 1) {
+        border[k ~/ nv] = 1;
+        border[k % nv] = 1;
+      }
+    });
+    var out = Float32List(nv);
+    for (var v = 0; v < nv; v++) {
+      if (cnt[v] == 0 || edge[v] <= 1e-9 || border[v] == 1) continue;
+      final d = (sum[v * 3] * normals[v * 3] + sum[v * 3 + 1] * normals[v * 3 + 1] + sum[v * 3 + 2] * normals[v * 3 + 2]) / cnt[v];
+      out[v] = (d / (edge[v] / cnt[v])).clamp(-1.0, 1.0);
+    }
+    // Suavizado: promedia con los vecinos para que el efecto sea más amplio.
+    for (var it = 0; it < smooth; it++) {
+      final acc = Float64List(nv);
+      final n = Int32List(nv);
+      for (var t = 0; t < indices.length; t += 3) {
+        final a = indices[t], b = indices[t + 1], c = indices[t + 2];
+        acc[a] += out[b] + out[c];
+        acc[b] += out[a] + out[c];
+        acc[c] += out[a] + out[b];
+        n[a] += 2;
+        n[b] += 2;
+        n[c] += 2;
+      }
+      final next = Float32List(nv);
+      for (var v = 0; v < nv; v++) {
+        next[v] = n[v] == 0 ? out[v] : 0.4 * out[v] + 0.6 * acc[v] / n[v];
+      }
+      out = next;
+    }
+    return out;
+  }
+
   /// Caja envolvente: [minX, minY, minZ, maxX, maxY, maxZ].
   List<double> bounds() {
     if (positions.isEmpty) return [0, 0, 0, 0, 0, 0];
@@ -231,6 +305,14 @@ class MeshBuilder {
   return (a * c.sign * math.pow(c.abs(), e).toDouble(), b * s.sign * math.pow(s.abs(), e).toDouble());
 }
 
+/// Superelipse con exponentes distintos en x ([nx]) y en y ([ny]):
+/// |x/a|^nx + |y/b|^ny = 1. Con nx alto y ny ≈ 2 da caras planas a los lados
+/// (como un bloque de hueso cortado entre dos dientes) y contorno redondeado.
+(double, double) superellipse2(double theta, double a, double b, double nx, double ny) {
+  final c = math.cos(theta), s = math.sin(theta);
+  return (a * c.sign * math.pow(c.abs() * c.abs(), 1 / nx).toDouble(), b * s.sign * math.pow(s.abs() * s.abs(), 1 / ny).toDouble());
+}
+
 /// ¿El punto (x, y) cae dentro de la superelipse de semiejes a, b?
 bool insideSuperellipse(double x, double y, double a, double b, double n) {
   if (a <= 0 || b <= 0) return false;
@@ -249,6 +331,7 @@ Mesh loftAlong(
   bool capEnd = true,
   double Function(double theta, double s)? radiusScale,
   int capRings = 1,
+  double? ny,
 }) {
   final mb = MeshBuilder();
   final all = <List<int>>[];
@@ -258,7 +341,7 @@ Mesh loftAlong(
     final ring = <int>[];
     for (var k = 0; k < segments; k++) {
       final th = 2 * math.pi * k / segments;
-      var (x, y) = superellipse(th, a, b, n);
+      var (x, y) = ny == null ? superellipse(th, a, b, n) : superellipse2(th, a, b, n, ny);
       if (radiusScale != null) {
         final f = radiusScale(th, s);
         x *= f;
@@ -278,9 +361,7 @@ Mesh loftAlong(
     var outer = ring;
     for (var k = 1; k < capRings; k++) {
       final f = 1 - k / capRings;
-      final inner = [
-        for (final v in ring) mb.vertex(cx + (mb.x(v) - cx) * f, cy + (mb.y(v) - cy) * f, z),
-      ];
+      final inner = [for (final v in ring) mb.vertex(cx + (mb.x(v) - cx) * f, cy + (mb.y(v) - cy) * f, z)];
       mb.loft(up ? [outer, inner] : [inner, outer]);
       outer = inner;
     }
@@ -289,6 +370,28 @@ Mesh loftAlong(
 
   if (capStart) cap(all.first, 0, !ascending);
   if (capEnd) cap(all.last, 1, ascending);
+  return mb.build();
+}
+
+/// Disco superelíptico horizontal en [z], en anillos concéntricos (triángulos
+/// pequeños, mejor orden de dibujo). [up]: normal hacia +z.
+Mesh disk(double z, double a, double b, double n, {int segments = 32, int rings = 6, bool up = true}) {
+  final mb = MeshBuilder();
+  final all = <List<int>>[];
+  for (var r = 0; r < rings; r++) {
+    final f = 1 - r / rings;
+    all.add([
+      for (var k = 0; k < segments; k++)
+        () {
+          final (x, y) = superellipse(2 * math.pi * k / segments, a * f, b * f, n);
+          return mb.vertex(x, y, z);
+        }(),
+    ]);
+  }
+  for (var r = 0; r + 1 < all.length; r++) {
+    mb.loft(up ? [all[r], all[r + 1]] : [all[r + 1], all[r]]);
+  }
+  mb.fan(all.last, mb.vertex(0, 0, z), up: up);
   return mb.build();
 }
 
@@ -348,15 +451,11 @@ Mesh tube(List<(double, double, double)> path, double Function(double s) radius,
 
 /// Elipsoide centrado en (cx, cy, cz) con semiejes rx, ry, rz.
 Mesh ellipsoid(double cx, double cy, double cz, double rx, double ry, double rz, {int segments = 24, int rings = 14}) =>
-    loftAlong(
-      rings,
-      (s) {
-        final phi = -math.pi / 2 + math.pi * s;
-        final c = math.cos(phi);
-        return (cz + rz * math.sin(phi), cx, cy, math.max(rx * c, 1e-4), math.max(ry * c, 1e-4));
-      },
-      segments: segments,
-    );
+    loftAlong(rings, (s) {
+      final phi = -math.pi / 2 + math.pi * s;
+      final c = math.cos(phi);
+      return (cz + rz * math.sin(phi), cx, cy, math.max(rx * c, 1e-4), math.max(ry * c, 1e-4));
+    }, segments: segments);
 
 /// Anillo tubular (sección circular de radio [r]) que rodea un contorno
 /// superelíptico de semiejes [a], [b] a la altura [z] (p. ej. hilo retractor o cálculo).

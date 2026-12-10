@@ -133,6 +133,14 @@ escritorio y sin conexión:
 - **Render** (`engine/renderer.dart`): proyección en CPU y `Canvas.drawVertices` con orden del
   pintor; tres luces de estudio y sombra de contacto. Usa un plano de corte con recorte
   Sutherland–Hodgman, capas con transparencia y etiquetas en columnas.
+- **Realismo**: reflejo de un entorno de estudio con efecto Fresnel (`Surface.reflect`) y
+  oclusión ambiental aproximada por concavidad de la malla (`Mesh.cavity`, `shadeCavities`), que
+  oscurece fisuras, furcas y surcos; también se aplica a los modelos importados.
+- **Modo explorar**: el visor guarda los triángulos dibujados en cada cuadro (`PickBuffer`) para
+  saber qué capa se tocó (prefiere la sólida más cercana a la translúcida de delante). Al enfocar
+  una capa se animan el encuadre (`Scene3D.layerFrame`), la transparencia del resto, un giro
+  suave y una franja de luz; la ficha sale de `models/tissue_info.dart` y la ilustración de
+  `tissue_detail.dart` (dibujada con `CustomPainter`, sin imágenes externas).
 - **Importación** (`engine/model_import.dart`): STL binario/ASCII, OBJ y glTF 2.0/GLB (búferes
   incrustados, sin Draco). Se procesa en un *isolate* (`compute`), se simplifica por agrupamiento
   en rejilla y se guarda como STL en el almacén local de blobs. Estos documentos no se sincronizan.
