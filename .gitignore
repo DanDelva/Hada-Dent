@@ -1,0 +1,25 @@
+# Secretos y datos locales: nunca al repositorio
+.env
+*.env
+!.env.example
+*.db
+*.sqlite
+*.sqlite3
+uploads/
+.firebase/
+firebase-debug.log
+**/google-services.json
+**/GoogleService-Info.plist
+*.keystore
+*.jks
+key.properties
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Builds
+app/build/
+.DS_Store

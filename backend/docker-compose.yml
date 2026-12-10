@@ -1,0 +1,35 @@
+# Uso: cp .env.example .env  (completar)  &&  docker compose up -d
+# Con IA local:  docker compose --profile ai up -d  &&  docker compose exec ollama ollama pull llama3.2
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: hada
+      POSTGRES_DB: hada
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Define POSTGRES_PASSWORD en .env}
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U hada"]
+      interval: 5s
+      retries: 10
+    restart: unless-stopped
+
+  api:
+    build: .
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+psycopg://hada:${POSTGRES_PASSWORD}@db:5432/hada
+    depends_on:
+      db: {condition: service_healthy}
+    ports: ["8000:8000"]
+    restart: unless-stopped
+
+  ollama:
+    image: ollama/ollama:latest
+    profiles: ["ai"]
+    volumes: [ollama:/root/.ollama]
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  ollama:

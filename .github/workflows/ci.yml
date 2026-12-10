@@ -1,0 +1,88 @@
+name: CI
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  flutter:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter --version
+      - run: flutter pub get
+      - run: dart analyze lib test
+      - run: flutter test
+      - run: flutter build web --release --no-web-resources-cdn --no-wasm-dry-run
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hada-dent-web
+          path: app/build/web
+          retention-days: 7
+
+  android:
+    runs-on: ubuntu-latest
+    needs: flutter
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      # APK de depuración (firmado con la clave de debug): solo para pruebas.
+      - run: flutter build apk --debug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hada-dent-apk-debug
+          path: app/build/app/outputs/flutter-apk/app-debug.apk
+          retention-days: 7
+
+  backend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: hada
+          POSTGRES_PASSWORD: hada-ci-only
+          POSTGRES_DB: hada
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U hada" --health-interval 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: backend/requirements*.txt
+      - run: pip install -r requirements.txt -r requirements-dev.txt
+      - run: python -m pytest -q
+      - name: Migraciones contra PostgreSQL
+        env:
+          DATABASE_URL: postgresql+psycopg://hada:hada-ci-only@localhost:5432/hada
+        run: alembic upgrade head
+      - name: Imagen Docker
+        run: docker build -t hada-dent-api .

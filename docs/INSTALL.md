@@ -1,0 +1,132 @@
+# Instalación y despliegue
+
+## 1. App Flutter
+
+Requisitos: Flutter estable (probado con Flutter 3.50 / Dart 3.14). Para Android, Android SDK +
+JDK 17; para iOS/macOS, Xcode.
+
+```bash
+cd app
+flutter pub get
+flutter run -d chrome                     # Web
+flutter run -d android                    # Android (emulador o dispositivo)
+flutter run -d linux|windows|macos        # Escritorio
+flutter test                              # Pruebas
+```
+
+### Builds de producción
+
+```bash
+# Web autocontenida (CanvasKit empaquetado: funciona sin depender de CDNs externos)
+flutter build web --release --no-web-resources-cdn
+
+# Android
+flutter build apk --release               # o: flutter build appbundle
+# iOS
+flutter build ipa
+```
+
+Para Android/iOS de producción configura tu propia firma (`key.properties`, keystore) **fuera del
+repositorio**; `.gitignore` ya excluye esos archivos.
+
+La web usa SQLite en WebAssembly (`web/sqlite3.wasm`, `web/drift_worker.js`, tomados de las
+releases oficiales de `sqlite3.dart` y `drift`). Si actualizas `drift`/`sqlite3`, actualiza también
+esos dos archivos con las versiones correspondientes.
+
+### URL del backend
+
+Se configura en la app (**Perfil → Ajustes → Inteligencia artificial → Servidor**) o al compilar:
+
+```bash
+flutter build web --dart-define=HADA_API_URL=https://api.tu-dominio.edu
+```
+
+La app avisa si la URL no usa HTTPS.
+
+## 2. Backend FastAPI (opcional)
+
+Necesario para: IA/RAG, comunidad y sincronización con servidor propio.
+
+### Desarrollo
+
+```bash
+cd backend
+python3 -m venv .venv && . .venv/bin/activate
+pip install -r requirements-dev.txt
+python -m pytest -q
+uvicorn app.main:app --reload      # http://localhost:8000/docs
+```
+
+En desarrollo usa SQLite (`hada.db`) y crea las tablas al iniciar; si no defines `JWT_SECRET`,
+genera uno aleatorio (las sesiones se invalidan al reiniciar) y lo advierte en el log.
+
+### Producción con Docker Compose
+
+```bash
+cd backend
+cp .env.example .env       # completa JWT_SECRET, POSTGRES_PASSWORD, CORS_ORIGINS…
+docker compose up -d --build
+# IA local con Ollama:
+docker compose --profile ai up -d
+docker compose exec ollama ollama pull llama3.2
+```
+
+- El contenedor ejecuta `alembic upgrade head` antes de iniciar `uvicorn`, con usuario no root.
+- Con `ENV=production` la app **exige** `JWT_SECRET` (≥ 32 caracteres) y no crea tablas
+  automáticamente (solo migraciones).
+- Pon el API detrás de un proxy con TLS (Caddy, Nginx, Traefik) y limita `CORS_ORIGINS` al dominio
+  de la app web.
+- Respaldos: programa `pg_dump` del volumen `pgdata` (p. ej. diario, con retención y cifrado del
+  destino).
+
+### Variables de entorno
+
+| Variable | Uso |
+|---|---|
+| `ENV` | `development` · `production` · `test` |
+| `DATABASE_URL` | p. ej. `postgresql+psycopg://hada:…@db:5432/hada` |
+| `JWT_SECRET` | Obligatorio en producción |
+| `CORS_ORIGINS` | Orígenes permitidos, separados por coma |
+| `REGISTRATION_CODE` | Si se define, el registro exige este código institucional |
+| `TEACHER_CODE` | Código que otorga rol docente al registrarse |
+| `FIREBASE_PROJECT_ID` | Acepta ID tokens de Firebase Auth de ese proyecto |
+| `AI_PROVIDER` | `none` · `ollama` · `openai_compatible` · `anthropic` |
+| `AI_DAILY_QUOTA` | Consultas de IA por usuario y día |
+| `OLLAMA_URL`, `OLLAMA_MODEL` | IA local con Ollama |
+| `OPENAI_BASE_URL`, `OPENAI_API_KEY`, `OPENAI_MODEL` | Servidores compatibles (llama.cpp `llama-server`, vLLM, LM Studio) |
+| `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL`, `ANTHROPIC_EFFORT` | Proveedor opcional de pago |
+
+El primer usuario registrado se convierte en **administrador**.
+
+### IA local con llama.cpp
+
+```bash
+llama-server -m modelo.gguf --port 8080
+# .env
+AI_PROVIDER=openai_compatible
+OPENAI_BASE_URL=http://host.docker.internal:8080/v1
+OPENAI_MODEL=modelo
+```
+
+## 3. Firebase (alternativa sin servidor para sincronizar)
+
+1. Crea un proyecto en la consola de Firebase.
+2. **Authentication → Sign-in method →** habilita *Correo electrónico/contraseña*.
+3. **Firestore Database →** crea la base (modo producción).
+4. Publica las reglas e (opcional) el hosting web:
+   ```bash
+   npm i -g firebase-tools
+   firebase login
+   cd firebase
+   firebase use --add            # elige tu proyecto
+   firebase deploy --only firestore:rules
+   # Web: primero compila la app (cd ../app && flutter build web --release --no-web-resources-cdn)
+   firebase deploy --only hosting
+   ```
+5. En la app: **Perfil → Cuenta y sincronización → Firebase**, introduce el *Project ID* y la
+   *Web API key* (Configuración del proyecto → General). La Web API key de Firebase identifica el
+   proyecto y no es un secreto; la protección real son las reglas de Firestore y Auth.
+6. Para usar también IA/comunidad con la misma cuenta, despliega el backend con
+   `FIREBASE_PROJECT_ID=<tu proyecto>`.
+
+No se versiona ningún archivo con credenciales (`google-services.json`, `.env`, keystores).

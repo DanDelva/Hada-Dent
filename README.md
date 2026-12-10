@@ -1,0 +1,70 @@
+# HaDa Dent
+
+Plataforma multiplataforma (Android, iOS, Web, tablet y escritorio) para estudiantes de odontología:
+organización académica, aprendizaje guiado (ENDOLIMPRO), simulación preclínica, registros clínicos
+académicos anonimizados, inventario de instrumental y materiales, estudio con repetición espaciada,
+portafolio y un Mentor IA **opcional**.
+
+> **Principio rector: la IA nunca bloquea la app.** Todo se guarda primero en el dispositivo
+> (SQLite) y funciona sin conexión y sin IA. La nube (FastAPI propio o Firebase) y la IA son
+> complementos que se pueden apagar en cualquier momento.
+
+## Estructura del repositorio
+
+| Carpeta | Contenido |
+|---|---|
+| `app/` | App Flutter (Material 3, Riverpod, GoRouter, Drift/SQLite, Dio) |
+| `backend/` | API FastAPI (auth, sincronización, IA con RAG, documentos, comunidad), Alembic, Docker |
+| `firebase/` | Reglas de Firestore y configuración de Hosting (backend alternativo sin servidor) |
+| `docs/` | Arquitectura, instalación/despliegue, módulos, seguridad y limitaciones |
+| `RESEARCH_OPEN_SOURCE_HADA_DENT.md` | Investigación de repositorios y licencias; evaluación de Firebase |
+| `.github/workflows/ci.yml` | CI: análisis, pruebas, build web y APK de depuración, pytest, migraciones en PostgreSQL, imagen Docker |
+
+## Inicio rápido
+
+```bash
+# App (requiere Flutter estable)
+cd app
+flutter pub get
+flutter run -d chrome          # o: -d android / -d ios / -d linux / -d windows / -d macos
+flutter test
+
+# Backend (opcional)
+cd backend
+python -m venv .venv && . .venv/bin/activate
+pip install -r requirements-dev.txt
+python -m pytest -q
+uvicorn app.main:app --reload  # http://localhost:8000/docs
+```
+
+La app arranca sin backend: el onboarding crea el perfil local y carga contenido educativo inicial.
+Para sincronizar entre dispositivos, en **Perfil → Cuenta y sincronización** elige *Servidor HaDa
+Dent (FastAPI)* o *Firebase*. Detalles en [`docs/INSTALL.md`](docs/INSTALL.md).
+
+## Documentación
+
+- [Arquitectura](docs/ARCHITECTURE.md): local-first, motor de sincronización, capa de IA.
+- [Instalación y despliegue](docs/INSTALL.md): app, backend con Docker/PostgreSQL, Firebase, IA local.
+- [Módulos](docs/MODULES.md): qué hace cada módulo y cómo funciona sin IA.
+- [Seguridad y privacidad](docs/SECURITY.md): datos de pacientes, claves, roles, auditoría.
+- [Limitaciones conocidas](docs/LIMITATIONS.md): lo que no está implementado o no se verificó.
+
+## Estado verificado
+
+- `flutter test`: pruebas de almacenamiento, sincronización (convergencia, conflictos, reintentos,
+  paginación), lógica de módulos y recorrido de **todas las pantallas** sin red ni IA en escritorio
+  (1280 px) y móvil (390 px).
+- `dart analyze`: sin observaciones.
+- `flutter build web --no-web-resources-cdn`: compila; probado en Chromium (onboarding, panel y
+  persistencia tras recargar).
+- Backend: `pytest` (auth, rotación de tokens, sincronización idempotente y conflictos, IA con RAG y
+  cuota, documentos, comunidad, tokens de Firebase) y `alembic upgrade head` sobre SQLite.
+
+No verificado en este entorno (sí incluido en CI): APK/IPA, imagen Docker y migraciones sobre
+PostgreSQL. Ver [`docs/LIMITATIONS.md`](docs/LIMITATIONS.md).
+
+## Aviso
+
+HaDa Dent es una herramienta **educativa**. No sustituye la supervisión clínica ni el criterio
+docente. El contenido de protocolos y bancos de preguntas está marcado como *borrador pendiente de
+revisión docente* hasta que tu institución lo valide.
