@@ -114,6 +114,29 @@ app/lib/
 Navegación: en móvil, barra inferior *Inicio · Aprender · Clínica · Mentor IA · Perfil*; en
 pantallas ≥ 900 px, barra lateral con accesos rápidos.
 
+## Atlas 3D (`features/atlas3d/`)
+
+Motor 3D propio en Dart, sin paquetes nuevos ni WebGL, para que funcione igual en Android, web y
+escritorio y sin conexión:
+
+- **Geometría** (`engine/mesh.dart`): mallas generadas con *lofts* de superelipses, tubos y
+  elipsoides. `Mesh.carve` recorta volúmenes (cavidades, accesos, preparaciones) subdividiendo los
+  triángulos del borde para que el corte quede limpio.
+- **Modelos** (`models/`): `tooth_model.dart` genera cada pieza FDI con las tablas de Wheeler
+  (corona, cuello, raíces, conductos, cámara, ligamento, hueso alveolar). `procedures.dart` arma
+  los pasos de cada tema a partir de esas piezas.
+- **Materiales** (`engine/materials.dart`, `models/tissue_paint.dart`): cada tejido tiene un
+  material (difusa envolvente para translucidez, especular Blinn, brillo de borde) y una **pintura
+  procedural** por vértice con ruido 3D: gradiente del esmalte, fisuras pigmentadas, dentina
+  veteada, hueso trabecular, encía con punteado, metales cepillados. Se calcula una vez y se guarda
+  en caché.
+- **Render** (`engine/renderer.dart`): proyección en CPU y `Canvas.drawVertices` con orden del
+  pintor; tres luces de estudio y sombra de contacto. Usa un plano de corte con recorte
+  Sutherland–Hodgman, capas con transparencia y etiquetas en columnas.
+- **Importación** (`engine/model_import.dart`): STL binario/ASCII, OBJ y glTF 2.0/GLB (búferes
+  incrustados, sin Draco). Se procesa en un *isolate* (`compute`), se simplifica por agrupamiento
+  en rejilla y se guarda como STL en el almacén local de blobs. Estos documentos no se sincronizan.
+
 ## Diseño visual: "liquid glass"
 
 `app/lib/app/glass.dart` define el estilo de vidrio líquido:

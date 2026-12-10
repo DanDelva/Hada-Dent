@@ -3,7 +3,8 @@
 Plataforma multiplataforma (Android, iOS, Web, tablet y escritorio) para estudiantes de odontología:
 organización académica, aprendizaje guiado (ENDOLIMPRO), simulación preclínica, registros clínicos
 académicos anonimizados, inventario de instrumental y materiales, estudio con repetición espaciada,
-portafolio y un Mentor IA **opcional**.
+portafolio, un **Atlas 3D** de anatomía dental y procedimientos (por capas, con cortes e
+importación de modelos STL/OBJ/GLB) y un Mentor IA **opcional**.
 
 > **Principio rector: la IA nunca bloquea la app.** Todo se guarda primero en el dispositivo
 > (SQLite) y funciona sin conexión y sin IA. La nube (FastAPI propio o Firebase) y la IA son
@@ -48,7 +49,11 @@ La Biblioteca puede importar documentos directamente desde **Google Drive** (sol
 
 ## Documentación
 
+- [Guía de uso](docs/GUIA_DE_USO.md): qué hace cada apartado y cómo usarlo (también en la app:
+  Perfil → Guía de uso).
 - [Uso personal 100 % gratuito](docs/USO_GRATUITO.md): cómo usarla sin ningún cobro.
+- [Fuentes anatómicas](docs/FUENTES_ANATOMICAS.md): libros y repositorios de modelos 3D gratuitos,
+  sus licencias y cómo importarlos al Atlas 3D.
 - [Arquitectura](docs/ARCHITECTURE.md): local-first, motor de sincronización, capa de IA.
 - [Instalación y despliegue](docs/INSTALL.md): app, backend con Docker/PostgreSQL, Firebase, IA local.
 - [Módulos](docs/MODULES.md): qué hace cada módulo y cómo funciona sin IA.
@@ -57,8 +62,9 @@ La Biblioteca puede importar documentos directamente desde **Google Drive** (sol
 
 ## Estado verificado
 
-- `flutter test`: pruebas de almacenamiento, sincronización (convergencia, conflictos, reintentos,
-  paginación), lógica de módulos y recorrido de **todas las pantallas** sin red ni IA en escritorio
+- `flutter test` (75 pruebas): almacenamiento, sincronización (convergencia, conflictos, reintentos,
+  paginación), lógica de módulos, Atlas 3D (geometría de las 32 piezas con medidas de Wheeler,
+  raíces y conductos, 33 pasos de procedimientos, importación STL/OBJ/GLB) y recorrido de **todas las pantallas** sin red ni IA en escritorio
   (1280 px) y móvil (390 px).
 - `dart analyze`: sin observaciones.
 - `flutter build web --no-web-resources-cdn`: compila; probado en Chromium (onboarding, panel,

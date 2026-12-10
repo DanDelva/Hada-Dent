@@ -149,7 +149,14 @@ class _ToothDetailScreenState extends State<ToothDetailScreen> {
     if (t == null) return Scaffold(appBar: AppBar(), body: const EmptyState(icon: Icons.error_outline, title: 'Pieza no válida'));
     final tt = Theme.of(context).textTheme;
     return Scaffold(
-      appBar: AppBar(title: Text('Pieza ${t.fdi}')),
+      appBar: AppBar(title: Text('Pieza ${t.fdi}'), actions: [
+        if (!t.primary)
+          TextButton.icon(
+            onPressed: () => context.push('/learn/atlas3d/tooth/${t.fdi}'),
+            icon: const Icon(Icons.view_in_ar_rounded),
+            label: const Text('Ver en 3D'),
+          ),
+      ]),
       body: PageBody(children: [
         Text(t.fullName, style: tt.headlineSmall?.copyWith(fontWeight: FontWeight.w800)),
         Text('${t.dentition} · ${t.arch} · cuadrante ${t.quadrant}', style: tt.bodySmall),

@@ -106,6 +106,11 @@ void main() {
           '/learn/study/quiz',
           '/learn/library',
           '/learn/library/drive',
+          '/learn/atlas3d',
+          '/learn/atlas3d/tooth/36',
+          '/learn/atlas3d/tooth/21',
+          '/learn/atlas3d/topic/endodoncia',
+          '/learn/atlas3d/topic/implante',
           '/clinic',
           '/clinic/odontogram',
           '/clinic/records',
@@ -122,6 +127,7 @@ void main() {
           '/profile/account',
           '/profile/achievements',
           '/profile/reports',
+          '/profile/guide',
           '/profile/community',
         ];
         // Se recorren todas las rutas y se reportan juntas las que fallen.

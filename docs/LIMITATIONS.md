@@ -7,7 +7,7 @@ funcional y documentar la limitación".
 
 | Tema | Estado actual | Alternativa / siguiente paso |
 |---|---|---|
-| **Anatomía 3D** | Diagramas 2D interactivos (FDI, permanente y temporal) con rotación y fichas por pieza. No hay visor 3D. | Integrar un visor glTF (p. ej. `model_viewer_plus`, Apache-2.0) con modelos dentales de licencia verificada (ver `RESEARCH_OPEN_SOURCE_HADA_DENT.md`). No se incluyeron modelos sin licencia clara. |
+| **Atlas 3D** | Visor 3D propio con modelos **paramétricos** (medidas promedio de Wheeler, conductos según Vertucci): son representativos, no copias de dientes reales; la dentición temporal solo está en 2D. No se incluyen modelos de escaneo de terceros. Render en CPU: modelos importados de más de ~30 000 triángulos se simplifican. glTF sin compresión Draco/meshopt ni archivos `.bin` externos; no se importan texturas. | Descargar modelos reales gratuitos (NIH 3D, Z-Anatomy, etc.) e importarlos: ver [`FUENTES_ANATOMICAS.md`](FUENTES_ANATOMICAS.md). |
 | **Contenido educativo** | Protocolos, preguntas y guías redactados a partir de principios generales, con referencias bibliográficas generales. | Marcado como *borrador pendiente de revisión docente*: tu institución debe validarlo antes de usarlo como material oficial. |
 | **Blobs** (PDF, radiografías, fotos) | Solo en el dispositivo donde se importaron; no se sincronizan. | Deliberado por privacidad y tamaño. Siguiente paso: almacenamiento de objetos cifrado (S3/MinIO) con sincronización opt-in. |
 | **Texto de PDF en el dispositivo** | DOCX/PPTX/TXT/MD se extraen localmente; el texto de PDF no. | El PDF se ve en el visor y, si hay servidor, se indexa allí (pypdf) para el RAG. |

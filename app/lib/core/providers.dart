@@ -36,6 +36,9 @@ abstract final class T {
   static const studyNote = 'study_note';
   static const communityCache = 'community_cache';
 
+  /// Modelos 3D importados (STL/OBJ): nunca se sincronizan.
+  static const model3d = 'model_3d';
+
   /// Datos con información de pacientes: solo se sincronizan si el usuario
   /// lo habilita explícitamente.
   static const clinical = {clinicalRecord, recordSession, odontogram, radiograph};
@@ -52,7 +55,7 @@ final deviceIdProvider = Provider<String>((ref) {
 final storeProvider = Provider<EntityStore>((ref) {
   final store = EntityStore(ref.watch(databaseProvider), deviceId: ref.watch(deviceIdProvider));
   final syncClinical = ref.watch(settingsProvider.select((s) => s.syncClinicalRecords));
-  store.localOnlyTypes = syncClinical ? <String>{} : {...T.clinical};
+  store.localOnlyTypes = {T.model3d, if (!syncClinical) ...T.clinical};
   return store;
 });
 

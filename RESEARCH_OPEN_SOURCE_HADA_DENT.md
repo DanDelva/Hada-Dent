@@ -47,7 +47,7 @@ SDK elegido: **Flutter 3.50.2 stable / Dart 3.14.2** (release 05/12/2026).
 | file_picker | 13.6.1 | 2026-12-09 | MIT | — | Importar documentos/imágenes | ✅ Integrado |
 | image_picker | 1.2.4 | 2026-10-06 | Apache-2.0 | — | Fotos de instrumental y listas | ✅ Integrado |
 | google_mlkit_text_recognition | 1.0.3 | 2026-11-13 | MIT (plugin) | 150 | OCR on-device del escáner de materiales | ✅ Integrado **solo Android/iOS**; el modelo ML Kit es gratuito pero propietario de Google. En web/escritorio el escáner usa entrada de texto pegado |
-| model_viewer_plus | 1.10.0 | 2025-11-26 | Apache-2.0 | 150 | Visor 3D glTF (`<model-viewer>` de Google, Apache-2.0) | 🟡 Planificado para modelos .glb con licencia verificada (ver §4). Hoy la anatomía usa diagramas vectoriales propios |
+| model_viewer_plus | 1.10.0 | 2025-11-26 | Apache-2.0 | 150 | Visor 3D glTF (`<model-viewer>` de Google, Apache-2.0) | ❌ No necesario: el Atlas 3D usa un motor propio en Dart (sin WebView ni dependencias) que ya importa STL/OBJ/GLB. Ver `docs/FUENTES_ANATOMICAS.md` |
 | photo_view | 0.15.0 | 2024-04-17 | MIT | 150 | Zoom de radiografías | ⚠️ Sin mantenimiento reciente → se usa `InteractiveViewer` nativo de Flutter (sin dependencia) |
 | connectivity_plus | 7.3.2 | 2026-10-01 | BSD-3 | — | Detección de red para la cola de sync | ✅ Integrado |
 | shared_preferences | 2.5.6 | 2026-10-05 | BSD-3 | — | Preferencias no sensibles | ✅ Integrado |

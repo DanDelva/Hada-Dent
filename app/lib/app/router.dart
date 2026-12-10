@@ -4,6 +4,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/settings.dart';
 import '../features/anatomy/anatomy_screen.dart';
+import '../features/atlas3d/atlas_screen.dart';
+import '../features/guide/guide_screen.dart';
 import '../features/biosafety/biosafety_screen.dart';
 import '../features/calculators/calculators_screen.dart';
 import '../features/checklists/checklists_screen.dart';
@@ -107,6 +109,11 @@ final routerProvider = Provider<GoRouter>((ref) {
                     )),
               ]),
               _r('library', (_) => const LibraryScreen(), routes: [_r('drive', (_) => const DriveScreen())]),
+              _r('atlas3d', (_) => const AtlasHubScreen(), routes: [
+                _r('tooth/:fdi', (s) => ToothAtlasScreen(fdi: int.tryParse(s.pathParameters['fdi']!) ?? 36)),
+                _r('topic/:id', (s) => TopicScreen(topicId: s.pathParameters['id']!)),
+                _r('model/:id', (s) => ModelViewerScreen(id: s.pathParameters['id']!)),
+              ]),
             ]),
           ]),
           StatefulShellBranch(routes: [
@@ -137,6 +144,7 @@ final routerProvider = Provider<GoRouter>((ref) {
               _r('account', (_) => const AccountScreen()),
               _r('achievements', (_) => const AchievementsScreen()),
               _r('reports', (_) => const ReportsScreen()),
+              _r('guide', (_) => const GuideScreen()),
               _r('community', (_) => const CommunityScreen()),
             ]),
           ]),

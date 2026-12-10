@@ -40,6 +40,7 @@ class LearnHub extends ConsumerWidget {
         const SectionTitle('Módulos'),
         const ResponsiveGrid(children: [
           ModuleTile(title: 'ENDOLIMPRO', subtitle: 'Protocolos endodónticos guiados paso a paso', icon: Icons.medical_services_rounded, route: '/learn/endo', color: HadaColors.blue),
+          ModuleTile(title: 'Atlas 3D', subtitle: 'Dientes por capas, cortes y tratamientos paso a paso en 3D', icon: Icons.threed_rotation_rounded, route: '/learn/atlas3d', color: HadaColors.navy),
           ModuleTile(title: 'Anatomía dental', subtitle: 'Dientes FDI permanentes y temporales, raíces y conductos', icon: Icons.view_in_ar_rounded, route: '/learn/anatomy', color: HadaColors.teal),
           ModuleTile(title: 'Simulación preclínica', subtitle: 'Escenarios por nivel con puntaje y retroalimentación', icon: Icons.sports_esports_rounded, route: '/learn/simulations', color: HadaColors.violet),
           ModuleTile(title: 'Estudio inteligente', subtitle: 'Flashcards con repetición espaciada, cuestionarios y notas', icon: Icons.school_rounded, route: '/learn/study', color: HadaColors.amber),
@@ -183,6 +184,14 @@ class ProfileScreen extends ConsumerWidget {
               subtitle: const Text('PDF, Excel y CSV de todos los módulos'),
               trailing: const Icon(Icons.chevron_right_rounded),
               onTap: () => context.push('/profile/reports'),
+            ),
+            const Divider(),
+            ListTile(
+              leading: const Icon(Icons.menu_book_rounded, color: HadaColors.teal),
+              title: const Text('Guía de uso'),
+              subtitle: const Text('Qué hace cada apartado de la app'),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: () => context.push('/profile/guide'),
             ),
             const Divider(),
             ListTile(

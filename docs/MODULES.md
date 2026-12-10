@@ -16,7 +16,17 @@ continuar, tarjetas por repasar, gasto del mes, XP y estado del Mentor IA.
   Marcados como *borrador pendiente de revisión docente*.
 - **Anatomía dental** (`anatomy/`): arcadas permanente (32) y temporal (20) con nomenclatura FDI;
   ficha por pieza (raíces, conductos habituales, notas clínicas) y diagrama interactivo
-  con rotación. *No es un visor 3D* (ver limitaciones).
+  con rotación; botón **Ver en 3D** que abre la pieza en el Atlas 3D.
+- **Atlas 3D** (`atlas3d/`): visor 3D propio (sin dependencias ni red) con estilo realista.
+  - **Anatomía**: las 32 piezas permanentes con medidas de Wheeler, raíces y conductos según
+    Vertucci, por capas (esmalte, dentina, pulpa, cemento, ligamento, hueso, encía) con
+    transparencia, corte en tres ejes y vistas (vestibular, lingual, mesial, distal, oclusal).
+  - **Procedimientos paso a paso** (6 temas, 33 pasos): progresión de la caries, restauración con
+    resina, endodoncia, corona, implante y periodonto (sano, gingivitis, periodontitis, sondaje),
+    cada uno con explicación y referencias.
+  - **Tus modelos 3D**: importa STL, OBJ, GLB o glTF (máx. 60 MB). Se simplifican a ~30 000
+    triángulos y se guardan **solo en el dispositivo**. Fuentes gratuitas en
+    [`FUENTES_ANATOMICAS.md`](FUENTES_ANATOMICAS.md).
 - **Simulación preclínica** (`simulations/`): escenarios (canales, apertura, diagnóstico,
   instrumental, materiales, cavidades, radiología) con preguntas, ordenamiento de pasos y mapa
   de conductos tocando la cámara pulpar; niveles principiante/intermedio/avanzado/examen,
@@ -57,6 +67,8 @@ búsqueda local con cita de la fuente o "No encontré información suficiente". 
 parece contener datos de pacientes.
 
 ## Perfil
+- **Guía de uso** (`guide/`): qué hace cada apartado, con botón para ir a cada uno. Se genera
+  desde `app/tool/gen_guide.py` junto con [`GUIA_DE_USO.md`](GUIA_DE_USO.md).
 - **Organizador** (`organizer/`): agenda mensual, pendientes (tareas, exámenes, entregas,
   prácticas) ordenados por urgencia, horario semanal, materias y calificaciones, detección local
   de sobrecarga y plan de estudio automático (sin IA).
