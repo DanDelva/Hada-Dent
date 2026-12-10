@@ -75,6 +75,49 @@ class GoogleAuth {
       .map((e) => (e as GoogleSignInAuthenticationEventSignIn).user.authentication.idToken ?? '')
       .where((t) => t.isNotEmpty);
 
+  /// Permiso de solo lectura de Google Drive (la app nunca modifica ni borra nada).
+  static const driveScopes = ['https://www.googleapis.com/auth/drive.readonly'];
+  String? _driveToken;
+
+  /// Token de acceso a Drive (solo en memoria; nunca se guarda en disco).
+  ///
+  /// Con [interactive] en `false` solo se obtiene si Google ya lo concedió antes
+  /// sin mostrar nada; si no, lanza [DriveNotLinked]. [refresh] descarta el
+  /// token actual (p. ej. tras un 401).
+  Future<String> driveToken(String webClientId, {required bool interactive, bool refresh = false}) async {
+    if (refresh && _driveToken != null) {
+      final old = _driveToken!;
+      _driveToken = null;
+      try {
+        await _gs.authorizationClient.clearAuthorizationToken(accessToken: old);
+      } catch (_) {}
+    }
+    if (_driveToken != null) return _driveToken!;
+    await ensureInitialized(webClientId);
+    try {
+      final c = _gs.authorizationClient;
+      var a = await c.authorizationForScopes(driveScopes);
+      if (a == null) {
+        if (!interactive) throw DriveNotLinked();
+        a = await c.authorizeScopes(driveScopes);
+      }
+      return _driveToken = a.accessToken;
+    } on GoogleSignInException catch (e) {
+      throw AuthException(describeGoogleError(e));
+    }
+  }
+
+  /// Revoca el permiso de Drive concedido a la app.
+  Future<void> unlinkDrive() async {
+    final t = _driveToken;
+    _driveToken = null;
+    if (_initFor == null) return;
+    try {
+      if (t != null) await _gs.authorizationClient.clearAuthorizationToken(accessToken: t);
+      await _gs.disconnect();
+    } catch (_) {}
+  }
+
   /// Cierra también la sesión de Google para que la próxima vez se pueda elegir cuenta.
   Future<void> signOut() async {
     if (_initFor == null) return;
@@ -82,6 +125,11 @@ class GoogleAuth {
       await _gs.signOut();
     } catch (_) {}
   }
+}
+
+/// Drive aún no está vinculado (o el permiso expiró y hay que pedirlo otra vez).
+class DriveNotLinked extends AuthException {
+  DriveNotLinked() : super('Conecta tu Google Drive para continuar.');
 }
 
 /// Mensaje en español para errores del plugin de Google.

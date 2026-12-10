@@ -8,6 +8,7 @@ import 'package:hada_dent/core/auth/session.dart';
 import 'package:hada_dent/core/content/local_search.dart';
 import 'package:hada_dent/core/content/teeth.dart';
 import 'package:hada_dent/core/db/entity_store.dart';
+import 'package:hada_dent/core/drive/drive_api.dart';
 import 'package:hada_dent/core/settings.dart';
 import 'package:hada_dent/core/sync/backends.dart';
 import 'package:hada_dent/core/util/doc_text.dart';
@@ -371,6 +372,77 @@ Hipoclorito de sodio 5.25%
       expect(back.googleClientId, s.googleClientId);
       expect(back.hasGoogleClient, isTrue);
       expect(const AppSettings(googleClientId: 'no-valido').hasGoogleClient, isFalse);
+    });
+  });
+
+  group('Google Drive (solo lectura)', () {
+    Future<String> Function({required bool interactive, bool refresh}) tokens(List<String> log) =>
+        ({required bool interactive, bool refresh = false}) async {
+          log.add(refresh ? 'refresh' : 'token');
+          return refresh ? 'nuevo' : 'viejo';
+        };
+
+    test('la consulta escapa comillas y filtra formatos compatibles', () {
+      final q = driveQuery(folderId: 'abc', search: "Endo d'Ana");
+      expect(q, contains(r"name contains 'Endo d\'Ana'"));
+      expect(q, contains('trashed = false'));
+      expect(q, contains("mimeType = 'application/pdf'"));
+      expect(q, isNot(contains('in parents')));
+      expect(driveQuery(folderId: 'abc'), contains("'abc' in parents"));
+      expect(driveQuery(view: DriveView.sharedWithMe), contains('sharedWithMe = true'));
+    });
+
+    test('lista archivos y exporta Documentos de Google a Word', () async {
+      final log = <String>[];
+      final http = _FakeHttp((o) {
+        if (o.path.endsWith('/files')) {
+          return (200, {
+            'nextPageToken': 'p2',
+            'files': [
+              {'id': 'f1', 'name': 'Apuntes endo', 'mimeType': 'application/vnd.google-apps.document'},
+              {'id': 'f2', 'name': 'Guía.pdf', 'mimeType': 'application/pdf', 'size': '2048'},
+              {'id': 'd1', 'name': 'Clínica', 'mimeType': DriveFile.folderMime},
+            ],
+          });
+        }
+        return (200, {'ok': true});
+      });
+      final api = DriveApi(tokens(log), dio: Dio()..httpClientAdapter = http);
+      final page = await api.list(folderId: 'root');
+      expect(page.nextPageToken, 'p2');
+      expect(page.files.map((f) => f.importName), ['Apuntes endo.docx', 'Guía.pdf', 'Clínica']);
+      expect(page.files[2].isFolder, isTrue);
+      expect(page.files[1].size, 2048);
+      expect(http.requests.single.headers['Authorization'], 'Bearer viejo');
+
+      await api.download(page.files[0]);
+      final exp = http.requests.last;
+      expect(exp.path, endsWith('/files/f1/export'));
+      expect(exp.queryParameters['mimeType'], contains('wordprocessingml'));
+      await api.download(page.files[1]);
+      expect(http.requests.last.queryParameters['alt'], 'media');
+    });
+
+    test('ante 401 pide un token nuevo una sola vez', () async {
+      final log = <String>[];
+      final http = _FakeHttp((o) => o.headers['Authorization'] == 'Bearer viejo' ? (401, {'error': {'code': 401}}) : (200, {'files': []}));
+      final api = DriveApi(tokens(log), dio: Dio()..httpClientAdapter = http);
+      await api.list();
+      expect(log, ['token', 'refresh']);
+      expect(http.requests.length, 2);
+    });
+
+    test('errores en español: API deshabilitada y archivos muy grandes', () async {
+      final api = DriveApi(tokens([]),
+          dio: Dio()
+            ..httpClientAdapter = _FakeHttp((o) => (403, {
+                  'error': {'message': 'Google Drive API has not been used in project 1', 'errors': [{'reason': 'accessNotConfigured'}]},
+                })));
+      await expectLater(api.list(), throwsA(isA<AuthException>().having((e) => e.message, 'm', contains('Google Drive API'))));
+      const big = DriveFile(id: 'x', name: 'enorme.pdf', mimeType: 'application/pdf', size: 30 * 1024 * 1024);
+      await expectLater(api.download(big), throwsA(isA<AuthException>().having((e) => e.message, 'm', contains('25 MB'))));
+      const video = DriveFile(id: 'v', name: 'clase.mp4', mimeType: 'video/mp4');
+      expect(video.importable, isFalse);
     });
   });
 }

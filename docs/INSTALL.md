@@ -157,4 +157,24 @@ Si el Client ID pertenece a otro proyecto, agrégalo en el proveedor Google de F
 correo y contraseña usando el mismo Gmail, Firebase la vincula a Google (mismo usuario, mismos
 datos).
 
+### Importar documentos desde Google Drive (opcional, gratis)
+
+En **Aprender → Biblioteca → Importar → Desde Google Drive** puedes explorar tu Drive (Mi unidad y
+Compartidos conmigo), buscar y copiar documentos a la biblioteca local: PDF, Word, PowerPoint, TXT,
+Markdown y CSV; los Documentos de Google se exportan a Word, las Presentaciones a PowerPoint y las
+Hojas a CSV. Lo importado queda en el dispositivo y funciona sin conexión; volver a importar un
+archivo lo actualiza.
+
+1. Usa el mismo **Client ID web** de "Continuar con Google" (la pantalla de Drive también lo pide
+   si falta). En Android hace falta además la app Android con el SHA-1 (paso 4 de arriba).
+2. En Google Cloud Console, con el proyecto de tu Firebase: *APIs y servicios → Biblioteca →*
+   **Google Drive API → Habilitar**. La API de Drive no tiene costo.
+3. *APIs y servicios → Pantalla de consentimiento de OAuth*: si está en modo **Prueba**, agrega tu
+   Gmail en *Usuarios de prueba*. Como es una app personal sin verificar, Google mostrará "Google no
+   verificó esta app": elige *Avanzado → Ir a HaDa Dent* (es tu propia app).
+
+Privacidad: se pide solo `drive.readonly` (la app no puede modificar ni borrar nada), el token de
+acceso vive solo en memoria y únicamente se descargan los archivos que tocas. *Desvincular Google
+Drive* (menú ⋮ de la pantalla) revoca el permiso.
+
 No se versiona ningún archivo con credenciales (`google-services.json`, `.env`, keystores).

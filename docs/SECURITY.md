@@ -25,6 +25,9 @@
 - Los tokens de sesión de la app se guardan con `flutter_secure_storage`.
 - La *Web API key* de Firebase que introduce el usuario identifica el proyecto (no es secreta);
   el acceso está protegido por Firebase Auth y `firebase/firestore.rules`.
+- El *Client ID web* de Google tampoco es secreto. Google Drive se usa con permiso de **solo
+  lectura** (`drive.readonly`); su token de acceso no se guarda en disco y solo se descargan los
+  archivos que el usuario elige. Datos de pacientes: no los guardes en Drive sin anonimizar.
 - `.gitignore` excluye `.env`, bases de datos locales, keystores, `google-services.json` y
   `GoogleService-Info.plist`.
 

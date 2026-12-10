@@ -15,6 +15,7 @@ import '../features/focus/focus_screen.dart';
 import '../features/gamification/achievements_screen.dart';
 import '../features/hubs/hubs.dart';
 import '../features/instruments/instruments_screen.dart';
+import '../features/library/drive_screen.dart';
 import '../features/library/library_screen.dart';
 import '../features/materials/materials_screen.dart';
 import '../features/mentor/mentor_screen.dart';
@@ -105,7 +106,7 @@ final routerProvider = Provider<GoRouter>((ref) {
                       exam: s.uri.queryParameters['exam'] == '1',
                     )),
               ]),
-              _r('library', (_) => const LibraryScreen()),
+              _r('library', (_) => const LibraryScreen(), routes: [_r('drive', (_) => const DriveScreen())]),
             ]),
           ]),
           StatefulShellBranch(routes: [

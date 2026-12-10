@@ -16,6 +16,7 @@ class AppSettings {
     this.firebaseApiKey = const String.fromEnvironment('FIREBASE_API_KEY', defaultValue: ''),
     this.firebaseProjectId = const String.fromEnvironment('FIREBASE_PROJECT_ID', defaultValue: ''),
     this.googleClientId = const String.fromEnvironment('GOOGLE_CLIENT_ID', defaultValue: ''),
+    this.driveLinked = false,
     this.syncClinicalRecords = false,
     this.notificationsEnabled = true,
     this.onboarded = false,
@@ -40,6 +41,9 @@ class AppSettings {
   /// ID de cliente OAuth *web* del proyecto de Firebase (no es secreto). Habilita
   /// "Continuar con Google" en web y Android.
   final String googleClientId;
+
+  /// El usuario vinculó su Google Drive (solo lectura) para importar documentos.
+  final bool driveLinked;
   final bool syncClinicalRecords;
   final bool notificationsEnabled;
   final bool onboarded;
@@ -65,6 +69,7 @@ class AppSettings {
     String? firebaseApiKey,
     String? firebaseProjectId,
     String? googleClientId,
+    bool? driveLinked,
     bool? syncClinicalRecords,
     bool? notificationsEnabled,
     bool? onboarded,
@@ -86,6 +91,7 @@ class AppSettings {
         firebaseApiKey: firebaseApiKey ?? this.firebaseApiKey,
         firebaseProjectId: firebaseProjectId ?? this.firebaseProjectId,
         googleClientId: googleClientId ?? this.googleClientId,
+        driveLinked: driveLinked ?? this.driveLinked,
         syncClinicalRecords: syncClinicalRecords ?? this.syncClinicalRecords,
         notificationsEnabled: notificationsEnabled ?? this.notificationsEnabled,
         onboarded: onboarded ?? this.onboarded,
@@ -108,6 +114,7 @@ class AppSettings {
         'firebaseApiKey': firebaseApiKey,
         'firebaseProjectId': firebaseProjectId,
         'googleClientId': googleClientId,
+        'driveLinked': driveLinked,
         'syncClinicalRecords': syncClinicalRecords,
         'notificationsEnabled': notificationsEnabled,
         'onboarded': onboarded,
@@ -135,6 +142,7 @@ class AppSettings {
       firebaseProjectId:
           pick<String>('firebaseProjectId', '').isEmpty ? d.firebaseProjectId : j['firebaseProjectId'] as String,
       googleClientId: pick<String>('googleClientId', '').isEmpty ? d.googleClientId : j['googleClientId'] as String,
+      driveLinked: pick('driveLinked', d.driveLinked),
       syncClinicalRecords: pick('syncClinicalRecords', d.syncClinicalRecords),
       notificationsEnabled: pick('notificationsEnabled', d.notificationsEnabled),
       onboarded: pick('onboarded', d.onboarded),

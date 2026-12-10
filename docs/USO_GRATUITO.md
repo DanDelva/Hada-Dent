@@ -45,6 +45,14 @@ pausa hasta el día siguiente y la app sigue funcionando sin conexión con tus d
 > Si Firebase te ofrece "actualizar a Blaze" (por ejemplo para Storage o Functions): **no lo
 > hagas**; HaDa Dent no usa esos servicios.
 
+### Traer tus documentos desde Google Drive (gratis)
+
+En la Biblioteca, *Importar → Desde Google Drive* copia tus PDF, Word, PowerPoint y Documentos de
+Google a la app (solo lectura; nunca modifica tu Drive). Necesita el Client ID web y habilitar la
+"Google Drive API" en tu proyecto, ambas cosas sin costo; pasos en `docs/INSTALL.md`. En Android
+también puedes usar *Desde este dispositivo* y elegir Google Drive en el selector de archivos del
+sistema, sin configurar nada.
+
 ## Opción 3 — Mentor con IA local (gratis, en tu computadora)
 
 Requiere una computadora con ~8 GB de RAM o más. Nada sale de tu equipo.

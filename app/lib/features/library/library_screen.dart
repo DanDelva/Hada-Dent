@@ -2,26 +2,61 @@ import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:printing/printing.dart';
 
 import '../../app/theme.dart';
+import '../../app/glass.dart';
 import '../../core/ai/ai_service.dart';
+import '../../core/auth/google_auth.dart';
 import '../../core/db/entity_store.dart';
 import '../../core/providers.dart';
 import '../../core/util/doc_text.dart';
 import '../../core/util/files.dart';
 import '../../core/widgets/common.dart';
 
-const _allowed = ['pdf', 'txt', 'md', 'docx', 'pptx'];
+const _allowed = ['pdf', 'txt', 'md', 'docx', 'pptx', 'csv'];
 const maxDocBytes = 25 * 1024 * 1024;
+
+/// Guarda un documento en la biblioteca local y extrae su texto para búsqueda.
+/// Si [driveId] coincide con un documento ya importado de Drive, lo actualiza.
+/// Devuelve `true` si se pudo extraer texto.
+Future<bool> saveLibraryDocument(WidgetRef ref, String name, Uint8List bytes, {String? driveId}) async {
+  final store = ref.read(storeProvider);
+  final blobs = ref.read(blobStoreProvider);
+  final existing = driveId == null
+      ? null
+      : (await store.all(T.document)).where((d) => d.data['driveId'] == driveId).firstOrNull;
+  final blob = await blobs.save(bytes, mime: mimeFor(name), name: name);
+  final text = extractText(name, bytes);
+  await store.put(
+    T.document,
+    {
+      ...?existing?.data,
+      'name': name,
+      'blobId': blob,
+      'mime': mimeFor(name),
+      'size': bytes.length,
+      'text': text,
+      'indexed': false,
+      'tags': existing?.data['tags'] ?? <String>[],
+      if (driveId != null) ...{'source': 'drive', 'driveId': driveId},
+    },
+    id: existing?.id,
+  );
+  if (existing != null && existing.data['blobId'] != null && existing.data['blobId'] != blob) {
+    await blobs.delete('${existing.data['blobId']}');
+  }
+  return text != null;
+}
 
 /// Biblioteca personal: documentos guardados en el dispositivo y, si se
 /// desea, indexados en el servidor para el Mentor IA (RAG).
 class LibraryScreen extends ConsumerWidget {
   const LibraryScreen({super.key});
 
-  Future<void> _import(BuildContext context, WidgetRef ref) async {
+  Future<void> _importFromDevice(BuildContext context, WidgetRef ref) async {
     final f = await FilePicker.pickFile(type: FileType.custom, allowedExtensions: _allowed);
     if (f == null) return;
     final bytes = await f.xFile.readAsBytes();
@@ -29,19 +64,46 @@ class LibraryScreen extends ConsumerWidget {
       if (context.mounted) toast(context, 'El archivo supera 25 MB.');
       return;
     }
-    final blob = await ref.read(blobStoreProvider).save(bytes, mime: mimeFor(f.name), name: f.name);
-    final text = extractText(f.name, bytes);
-    await ref.read(storeProvider).put(T.document, {
-      'name': f.name,
-      'blobId': blob,
-      'mime': mimeFor(f.name),
-      'size': bytes.length,
-      'text': text,
-      'indexed': false,
-      'tags': <String>[],
-    });
+    final hasText = await saveLibraryDocument(ref, f.name, bytes);
     if (context.mounted) {
-      toast(context, text == null ? 'Documento guardado. Para búsqueda en PDF, indéxalo en el servidor.' : 'Documento guardado y disponible para búsqueda local.');
+      toast(context, hasText ? 'Documento guardado y disponible para búsqueda local.' : 'Documento guardado. Para búsqueda en PDF, indéxalo en el servidor.');
+    }
+  }
+
+  /// Elige el origen: este dispositivo o Google Drive (Android y web).
+  Future<void> _import(BuildContext context, WidgetRef ref) async {
+    if (!GoogleAuth.platformSupported) return _importFromDevice(context, ref);
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (c) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Glass(
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              ListTile(
+                leading: const Icon(Icons.phone_android_rounded),
+                title: const Text('Desde este dispositivo'),
+                subtitle: const Text('Archivos, descargas o la nube del sistema'),
+                onTap: () => Navigator.pop(c, 'device'),
+              ),
+              ListTile(
+                leading: const Icon(Icons.add_to_drive_rounded),
+                title: const Text('Desde Google Drive'),
+                subtitle: const Text('Explora tu Drive y elige documentos'),
+                onTap: () => Navigator.pop(c, 'drive'),
+              ),
+            ]),
+          ),
+        ),
+      ),
+    );
+    if (!context.mounted) return;
+    switch (choice) {
+      case 'device':
+        await _importFromDevice(context, ref);
+      case 'drive':
+        context.go('/learn/library/drive');
     }
   }
 
@@ -54,7 +116,7 @@ class LibraryScreen extends ConsumerWidget {
       body: DocsBuilder(
         type: T.document,
         builder: (context, docs) => PageBody(children: [
-          const Text('PDF, DOCX, PPTX, TXT o Markdown. Se guardan en tu dispositivo y funcionan sin conexión. '
+          const Text('PDF, DOCX, PPTX, TXT, CSV o Markdown (también desde Google Drive). Se guardan en tu dispositivo y funcionan sin conexión. '
               'Respeta los derechos de autor: importa solo material que puedas usar.'),
           const SizedBox(height: 8),
           if (!ai.usable)
@@ -75,6 +137,7 @@ class LibraryScreen extends ConsumerWidget {
                 subtitle: Text([
                   '${(toInt(d.data['size']) / 1024).toStringAsFixed(0)} KB',
                   d.data['text'] != null ? 'búsqueda local' : 'sin texto local',
+                  if (d.data['source'] == 'drive') 'de Google Drive',
                   if (d.data['indexed'] == true) 'indexado para IA',
                 ].join(' · ')),
                 trailing: PopupMenuButton<String>(
@@ -98,6 +161,7 @@ class LibraryScreen extends ConsumerWidget {
         'pdf' => Icons.picture_as_pdf_rounded,
         'docx' => Icons.description_rounded,
         'pptx' => Icons.slideshow_rounded,
+        'csv' => Icons.table_chart_rounded,
         _ => Icons.article_rounded,
       };
 

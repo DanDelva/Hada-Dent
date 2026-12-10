@@ -12,6 +12,8 @@ import 'package:hada_dent/core/widgets/common.dart';
 import 'package:hada_dent/core/auth/google_auth.dart';
 import 'package:hada_dent/core/auth/session.dart';
 import 'package:hada_dent/core/db/database.dart';
+import 'package:hada_dent/core/drive/drive_api.dart';
+import 'package:dio/dio.dart';
 import 'package:hada_dent/core/providers.dart';
 import 'package:hada_dent/core/settings.dart';
 import 'package:hada_dent/core/util/seed.dart';
@@ -103,6 +105,7 @@ void main() {
           '/learn/study/flashcards',
           '/learn/study/quiz',
           '/learn/library',
+          '/learn/library/drive',
           '/clinic',
           '/clinic/odontogram',
           '/clinic/records',
@@ -238,6 +241,53 @@ void main() {
     expect(find.textContaining('escribe arriba el Client ID web'), findsOneWidget);
     await close(tester, c, db);
   });
+
+  testWidgets('Google Drive: explora carpetas e importa a la biblioteca', (tester) async {
+    final http = _DriveHttp();
+    final (c, db) = await boot(
+      tester,
+      size: const Size(390, 1200),
+      settings: const AppSettings(
+        onboarded: true,
+        userName: 'Ana',
+        googleClientId: '123-abc.apps.googleusercontent.com',
+        driveLinked: true,
+      ),
+      overrides: [
+        driveApiProvider.overrideWithValue(DriveApi(
+          ({required bool interactive, bool refresh = false}) async => 'token',
+          dio: Dio()..httpClientAdapter = http,
+        )),
+      ],
+    );
+    Future<void> settle() async {
+      for (var i = 0; i < 6; i++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 40)));
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+    }
+
+    c.read(routerProvider).go('/learn/library/drive');
+    await settle();
+    // "Clínica" también es una pestaña de la barra inferior: se busca la carpeta.
+    final carpeta = find.widgetWithText(ListTile, 'Clínica');
+    expect(carpeta, findsOneWidget);
+    expect(find.text('Guía de endodoncia.pdf'), findsOneWidget);
+
+    await tester.tap(carpeta);
+    await settle();
+    expect(http.lastQuery, contains("'carpeta-1' in parents"));
+    expect(find.text('Apuntes de operatoria'), findsOneWidget);
+
+    await tester.tap(find.text('Apuntes de operatoria'));
+    await settle();
+    final docs = await tester.runAsync(() => c.read(storeProvider).all(T.document));
+    expect(docs!.single.data['name'], 'Apuntes de operatoria.docx');
+    expect(docs.single.data['driveId'], 'doc-1');
+    expect(docs.single.data['source'], 'drive');
+    expect(find.textContaining('en tu biblioteca'), findsOneWidget);
+    await close(tester, c, db);
+  });
 }
 
 class _FakeGoogleAuth extends GoogleAuth {
@@ -266,4 +316,30 @@ class _FakeAuthService extends AuthService {
       expiresAt: DateTime.now().add(const Duration(hours: 1)),
     );
   }
+}
+
+/// Drive falso: raíz con una carpeta y un PDF; la carpeta tiene un Documento de Google.
+class _DriveHttp implements HttpClientAdapter {
+  String lastQuery = '';
+  @override
+  Future<ResponseBody> fetch(RequestOptions o, Stream<List<int>>? requestStream, Future<void>? cancelFuture) async {
+    if (o.path.endsWith('/files')) {
+      lastQuery = '${o.queryParameters['q']}';
+      final files = lastQuery.contains("'carpeta-1' in parents")
+          ? [
+              {'id': 'doc-1', 'name': 'Apuntes de operatoria', 'mimeType': 'application/vnd.google-apps.document'},
+            ]
+          : [
+              {'id': 'carpeta-1', 'name': 'Clínica', 'mimeType': DriveFile.folderMime},
+              {'id': 'pdf-1', 'name': 'Guía de endodoncia.pdf', 'mimeType': 'application/pdf', 'size': '4096'},
+            ];
+      return ResponseBody.fromString(jsonEncode({'files': files}), 200, headers: {
+        Headers.contentTypeHeader: [Headers.jsonContentType],
+      });
+    }
+    return ResponseBody.fromBytes(utf8.encode('contenido'), 200);
+  }
+
+  @override
+  void close({bool force = false}) {}
 }
