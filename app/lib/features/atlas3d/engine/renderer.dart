@@ -28,7 +28,11 @@ class ScenePart {
 
 /// Etiqueta anclada a un punto 3D de una capa.
 class SceneLabel {
-  const SceneLabel(this.layer, this.text, this.x, this.y, this.z);
+  const SceneLabel(this.layer, this.text, this.x, this.y, this.z, {this.minor = false});
+
+  /// Etiqueta secundaria (cúspides, conductos, ápices): se oculta primero si
+  /// no hay espacio para todas.
+  final bool minor;
   final String layer;
   final String text;
   final double x, y, z;
@@ -115,10 +119,16 @@ class PickBuffer {
   Float32List opacity = Float32List(0);
   int count = 0;
 
+  /// Etiquetas dibujadas (tocar una etiqueta elige su capa).
+  List<(Rect, String)> labels = const [];
+
   /// Capa bajo [p]: la más cercana de las que se ven sólidas; si solo hay
   /// capas translúcidas (p. ej. hueso o encía), la más cercana de ellas. Las
   /// casi transparentes no se eligen.
   String? hit(Offset p) {
+    for (final (r, l) in labels.reversed) {
+      if (r.inflate(4).contains(p)) return l;
+    }
     String? translucent;
     for (var i = count - 1; i >= 0; i--) {
       final op = opacity[i];
@@ -450,7 +460,8 @@ class _Viewer3DState extends State<Viewer3D> with TickerProviderStateMixin {
               scan: _focus != null && _scan.isAnimating ? _scan.value : null,
               focusBounds: _focus == null ? null : widget.scene.layerBounds(_focus!),
               pick: _pick,
-              labelStyle: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: dark ? Colors.white : const Color(0xFF0F172A)),
+              layerColors: {for (final l in widget.scene.layers) l.id: l.color},
+              labelStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Colors.white, height: 1.15),
             ),
             size: Size.infinite,
           ),
@@ -478,7 +489,11 @@ class _ScenePainter extends CustomPainter {
     required this.scan,
     required this.focusBounds,
     required this.pick,
+    required this.layerColors,
   }) : super(repaint: camera);
+
+  /// Color de cada capa (para el acento de las etiquetas).
+  final Map<String, Color> layerColors;
 
   final EdgeInsets labelPadding;
 
@@ -745,16 +760,15 @@ class _ScenePainter extends CustomPainter {
     double oy,
   ) {
     final radius = frame.$4;
-    final dot = Paint()..color = const Color(0xFF60A5FA);
-    final bg = Paint()..color = (dark ? const Color(0xFF0F172A) : Colors.white).withValues(alpha: 0.86);
-    final line = Paint()
-      ..color = const Color(0xFF93C5FD).withValues(alpha: 0.85)
-      ..strokeWidth = 1.1;
+    final minorStyle = labelStyle.copyWith(fontWeight: FontWeight.w500, color: Colors.white.withValues(alpha: 0.82));
     // Etiquetas visibles: capa activa, del lado conservado por el corte y no en
     // la cara de atrás. En el modo explorar, solo las de la capa elegida.
-    final items = <(Offset, TextPainter)>[];
+    final items = <_LabelItem>[];
+    // Las secundarias se muestran al explorar su tejido o si el visor es ancho.
+    final roomy = size.width >= 640;
     for (final l in labels) {
       if (ghost > 0.5 && l.layer != focus) continue;
+      if (l.minor && !roomy && !(ghost > 0.5 && l.layer == focus)) continue;
       if (_opacity(l.layer) <= 0.05) continue;
       if (cut != null && cut!.side(l.x, l.y, l.z) < 0) continue;
       final x = l.x - cx0, y = l.y - cy0, z = l.z - cz0;
@@ -767,45 +781,124 @@ class _ScenePainter extends CustomPainter {
       final p = Offset(ox + x1 * f * scale, oy - vY * f * scale);
       if (p.dx < 0 || p.dx > size.width || p.dy < 0 || p.dy > size.height) continue;
       final tp = TextPainter(
-        text: TextSpan(text: l.text, style: labelStyle),
+        text: TextSpan(text: l.text, style: l.minor ? minorStyle : labelStyle),
         textDirection: TextDirection.ltr,
         maxLines: 2,
-      )..layout(maxWidth: math.min(140, size.width * 0.3));
-      items.add((p, tp));
+      )..layout(maxWidth: math.min(150, size.width * 0.32));
+      items.add(_LabelItem(l, p, tp, vZ, layerColors[l.layer] ?? Colors.white));
     }
+    final rects = <(Rect, String)>[];
+    final top0 = labelPadding.top + 4, bottom0 = size.height - labelPadding.bottom - 4;
+    const gap = 5.0;
     // Dos columnas (izquierda y derecha), ordenadas por altura y sin superponerse.
     for (final left in [true, false]) {
-      final col = items.where((e) => (e.$1.dx < size.width / 2) == left).toList()..sort((a, b) => a.$1.dy.compareTo(b.$1.dy));
+      final col = items.where((e) => (e.p.dx < ox) == left).toList();
+      // Si no caben todas, se quitan primero las secundarias más lejanas.
+      double total() => col.fold(0.0, (a, e) => a + e.h + gap);
+      while (col.isNotEmpty && total() > bottom0 - top0) {
+        final minors = col.where((e) => e.label.minor).toList();
+        final pool = minors.isNotEmpty ? minors : List.of(col);
+        pool.sort((a, b) => a.depth.compareTo(b.depth));
+        col.remove(pool.first);
+      }
+      col.sort((a, b) => a.p.dy.compareTo(b.p.dy));
       final tops = <double>[];
-      var y = labelPadding.top + 4;
-      for (final (p, tp) in col) {
-        final h = tp.height + 6;
-        final top = math.max(y, p.dy - h / 2);
+      var y = top0;
+      for (final e in col) {
+        final top = math.max(y, e.p.dy - e.h / 2);
         tops.add(top);
-        y = top + h + 4;
+        y = top + e.h + gap;
       }
       // Si se sale por abajo, se sube el bloque.
-      var overflow = y - (size.height - labelPadding.bottom);
+      var overflow = y - gap - bottom0;
       for (var i = col.length - 1; i >= 0 && overflow > 0; i--) {
-        final minTop = i == 0 ? labelPadding.top + 2 : tops[i - 1] + col[i - 1].$2.height + 10;
+        final minTop = i == 0 ? top0 : tops[i - 1] + col[i - 1].h + gap;
         final shift = math.min(overflow, tops[i] - minTop);
-        if (shift <= 0) break;
+        if (shift <= 0) continue;
         for (var j = i; j < col.length; j++) {
           tops[j] -= shift;
         }
         overflow -= shift;
       }
-      for (var i = 0; i < col.length; i++) {
-        final (p, tp) = col[i];
-        final w = tp.width + 12, h = tp.height + 6;
-        final r = Rect.fromLTWH(left ? labelPadding.left + 6 : size.width - labelPadding.right - w - 6, tops[i], w, h);
-        final anchor = Offset(left ? r.right : r.left, r.center.dy);
-        canvas.drawLine(p, anchor, line);
-        canvas.drawCircle(p, 2.6, dot);
-        canvas.drawRRect(RRect.fromRectAndRadius(r, const Radius.circular(7)), bg);
-        tp.paint(canvas, r.topLeft + const Offset(6, 3));
+      // Primero todas las líneas (debajo) y luego las etiquetas (encima).
+      final placed = <(_LabelItem, Rect)>[
+        for (var i = 0; i < col.length; i++)
+          (
+            col[i],
+            Rect.fromLTWH(
+              left ? labelPadding.left + 6 : size.width - labelPadding.right - col[i].w - 6,
+              tops[i],
+              col[i].w,
+              col[i].h,
+            ),
+          ),
+      ];
+      for (final (e, r) in placed) {
+        _leader(canvas, e, r, left);
+      }
+      for (final (e, r) in placed) {
+        _pill(canvas, e, r);
+        rects.add((r, e.label.layer));
       }
     }
+    pick.labels = rects;
+  }
+
+  /// Línea con codo: del punto anclado va en diagonal hasta la altura de la
+  /// etiqueta y entra en ella en horizontal.
+  void _leader(Canvas canvas, _LabelItem e, Rect r, bool left) {
+    final edge = Offset(left ? r.right : r.left, r.center.dy);
+    final knee = Offset(edge.dx + (left ? 14 : -14), edge.dy);
+    final path = Path()
+      ..moveTo(e.p.dx, e.p.dy)
+      ..lineTo(knee.dx, knee.dy)
+      ..lineTo(edge.dx, edge.dy);
+    canvas.drawPath(
+      path,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 3
+        ..strokeJoin = StrokeJoin.round
+        ..color = Colors.black.withValues(alpha: 0.35),
+    );
+    canvas.drawPath(
+      path,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = e.label.minor ? 1 : 1.3
+        ..strokeJoin = StrokeJoin.round
+        ..color = Color.lerp(e.color, Colors.white, 0.55)!.withValues(alpha: 0.9),
+    );
+    // Punto de anclaje: halo del color del tejido, aro blanco y centro.
+    canvas.drawCircle(e.p, 7, Paint()..color = e.color.withValues(alpha: 0.28));
+    canvas.drawCircle(e.p, 3.8, Paint()..color = Colors.white);
+    canvas.drawCircle(e.p, 2.5, Paint()..color = Color.lerp(e.color, Colors.black, 0.15)!);
+    canvas.drawCircle(edge, 1.8, Paint()..color = Colors.white.withValues(alpha: 0.9));
+  }
+
+  /// Etiqueta: cápsula oscura translúcida con borde de luz y acento de color.
+  void _pill(Canvas canvas, _LabelItem e, Rect r) {
+    final rr = RRect.fromRectAndRadius(r, Radius.circular(math.min(10, r.height / 2)));
+    canvas.drawRRect(rr.shift(const Offset(0, 1.5)), Paint()..color = Colors.black.withValues(alpha: 0.25));
+    canvas.drawRRect(rr, Paint()..color = const Color(0xFF0B1220).withValues(alpha: e.label.minor ? 0.72 : 0.84));
+    canvas.drawRRect(
+      rr,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1
+        ..color = Colors.white.withValues(alpha: 0.16),
+    );
+    final dotC = Offset(r.left + _LabelItem.padL + 3.5, r.center.dy);
+    canvas.drawCircle(dotC, 3.5, Paint()..color = e.color);
+    canvas.drawCircle(
+      dotC,
+      3.5,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 0.8
+        ..color = Colors.white.withValues(alpha: 0.5),
+    );
+    e.tp.paint(canvas, Offset(r.left + _LabelItem.padL + 7 + _LabelItem.dotGap, r.top + _LabelItem.padV));
   }
 
   /// Compresión suave de luces altas (evita blancos "quemados").
@@ -813,4 +906,17 @@ class _ScenePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _ScenePainter old) => true;
+}
+
+/// Etiqueta lista para colocar (posición proyectada, texto medido y color).
+class _LabelItem {
+  _LabelItem(this.label, this.p, this.tp, this.depth, this.color);
+  static const padL = 8.0, padR = 10.0, padV = 4.5, dotGap = 6.0;
+  final SceneLabel label;
+  final Offset p;
+  final TextPainter tp;
+  final double depth;
+  final Color color;
+  double get w => padL + 7 + dotGap + tp.width + padR;
+  double get h => tp.height + padV * 2;
 }

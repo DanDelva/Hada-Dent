@@ -662,9 +662,9 @@ class ToothModel {
     return mirror ? t.reversedWinding() : t;
   }
 
-  SceneLabel orientLabel(String layer, String text, double x, double y, double z) {
+  SceneLabel orientLabel(String layer, String text, double x, double y, double z, {bool minor = false}) {
     final (m, _) = orientation;
-    return SceneLabel(layer, text, m[0] * x, m[4] * y, m[8] * z);
+    return SceneLabel(layer, text, m[0] * x, m[4] * y, m[8] * z, minor: minor);
   }
 
   static const layerDefs = [
@@ -721,19 +721,19 @@ class ToothModel {
     ];
     for (final (name, path) in canalPaths()) {
       final mid = path[(path.length * 0.55).round()];
-      labels.add(orientLabel('pulp', name.startsWith('Conducto') ? name : 'Conducto $name', mid.$1, mid.$2, mid.$3));
+      labels.add(orientLabel('pulp', name.startsWith('Conducto') ? name : 'Conducto $name', mid.$1, mid.$2, mid.$3, minor: true));
     }
     for (final r in roots) {
       final (z, cx, cy, _, _) = rootAt(r, 1);
-      labels.add(orientLabel('cementum', multiRoot ? 'Ápice ${r.name.replaceFirst('Raíz ', '')}' : 'Ápice', cx, cy, z));
+      labels.add(orientLabel('cementum', multiRoot ? 'Ápice ${r.name.replaceFirst('Raíz ', '')}' : 'Ápice', cx, cy, z, minor: true));
     }
-    if (multiRoot) labels.add(orientLabel('cementum', 'Furca', 0, d.blc / 2 * 0.9, -trunk));
+    if (multiRoot) labels.add(orientLabel('cementum', 'Furca', 0, d.blc / 2 * 0.9, -trunk, minor: true));
     for (final c in cusps) {
       final (ta, tb1) = crownWidths(1);
-      labels.add(orientLabel('enamel', c.name, c.u * ta, c.v * tb1, crownHeight(c.u, c.v)));
+      labels.add(orientLabel('enamel', c.name, c.u * ta, c.v * tb1, crownHeight(c.u, c.v), minor: true));
     }
-    if (cls == ToothClass.incisor) labels.add(orientLabel('enamel', 'Borde incisal', 0, 0, crownLen));
-    if (cls == ToothClass.canine) labels.add(orientLabel('enamel', 'Cúspide', 0, 0, crownLen));
+    if (cls == ToothClass.incisor) labels.add(orientLabel('enamel', 'Borde incisal', 0, 0, crownLen, minor: true));
+    if (cls == ToothClass.canine) labels.add(orientLabel('enamel', 'Cúspide', 0, 0, crownLen, minor: true));
     return labels;
   }
 }
