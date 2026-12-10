@@ -68,6 +68,10 @@ jobs:
             preferMirror(settings.pluginManagement.repositories)
           }
           settingsEvaluated { settings ->
+            // Si el build no declaraba repositorios de plugins, Gradle usaba el portal por
+            // defecto; al agregar el espejo hay que conservarlo explícitamente.
+            def pm = settings.pluginManagement.repositories
+            if (pm.size() == 1) pm.gradlePluginPortal()
             def drm = settings.dependencyResolutionManagement
             preferMirror(drm.repositories)
             projectReposAllowed = drm.repositoriesMode.get() == RepositoriesMode.PREFER_PROJECT
