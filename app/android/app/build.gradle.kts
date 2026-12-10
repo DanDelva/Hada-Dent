@@ -29,11 +29,27 @@ android {
         versionName = flutter.versionName
     }
 
+    // Firma estable: si existen las variables HADA_KEYSTORE_* (secretos de CI o
+    // tu entorno local), el APK se firma siempre con la misma clave y las
+    // actualizaciones se instalan encima sin perder datos. Si no, se usa la
+    // clave de depuración (sirve para probar, pero cambia entre equipos).
+    val keystorePath = System.getenv("HADA_KEYSTORE_PATH")
+    val hasReleaseKey = !keystorePath.isNullOrBlank() && file(keystorePath).exists()
+    signingConfigs {
+        if (hasReleaseKey) {
+            create("release") {
+                storeFile = file(keystorePath!!)
+                storePassword = System.getenv("HADA_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("HADA_KEY_ALIAS")
+                keyPassword = System.getenv("HADA_KEY_PASSWORD") ?: System.getenv("HADA_KEYSTORE_PASSWORD")
+                storeType = "PKCS12"
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = if (hasReleaseKey) signingConfigs.getByName("release") else signingConfigs.getByName("debug")
         }
     }
 }

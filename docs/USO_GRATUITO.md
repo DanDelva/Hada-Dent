@@ -75,12 +75,34 @@ uvicorn app.main:app --host 0.0.0.0 --port 8000
 
 ## Instalar la app sin pagar
 
-- **Android**: cada vez que subes cambios a GitHub, el flujo de CI genera `hada-dent-apk-debug`
-  (pestaña *Actions* → ejecución → *Artifacts*). Descárgalo, descomprímelo e instala la APK
-  permitiendo "orígenes desconocidos". O compílala en tu PC con `flutter build apk --release`.
+- **Android**: cada vez que subes cambios a GitHub, el flujo de CI genera el artefacto
+  `hada-dent-apk` con `HaDaDent.apk` (pestaña *Actions* → ejecución → *Artifacts*). Descárgalo,
+  descomprímelo e instálalo permitiendo "instalar apps desconocidas". También puedes compilarlo en
+  tu PC con `flutter build apk --release`.
 - **iPhone/iPad**: abre la versión web (Firebase Hosting gratuito o tu PC) y usa *Compartir →
   Agregar a pantalla de inicio*. Funciona sin conexión una vez cargada.
 - **Computadora**: `flutter build windows|macos|linux` o la versión web.
+
+## Firma del APK (para que las actualizaciones no borren tus datos)
+
+Android solo instala una versión nueva **encima** de la anterior si ambas están firmadas con la
+misma clave. Sin configurar nada, cada compilación de GitHub usa una clave de prueba distinta, y
+para actualizar habría que desinstalar (perdiendo los datos locales).
+
+Configúralo una sola vez (gratis):
+
+1. Guarda en un lugar seguro el archivo `hada-dent-release.p12` y su contraseña (se generaron para
+   ti; si los pierdes no podrás actualizar sin reinstalar).
+2. En GitHub: *Settings → Secrets and variables → Actions → New repository secret*, crea:
+   - `HADA_KEYSTORE_BASE64`: el contenido del archivo `hada-dent-release.p12.b64.txt`.
+   - `HADA_KEYSTORE_PASSWORD`: la contraseña.
+   - `HADA_KEY_ALIAS`: `hadadent`.
+3. Desde entonces cada APK sale firmado con tu clave.
+
+Si ya tenías instalada una versión firmada con otra clave: en la app, *Perfil → Ajustes → Copia de
+seguridad → Exportar*; desinstala; instala el APK nuevo; *Importar* el respaldo.
+
+**Nunca** subas el `.p12` ni la contraseña al repositorio.
 
 ## GitHub
 

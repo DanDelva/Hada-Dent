@@ -23,3 +23,5 @@ __pycache__/
 # Builds
 app/build/
 .DS_Store
+*.p12
+*.p12.b64
