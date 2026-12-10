@@ -63,12 +63,18 @@ jobs:
             repos.remove(m)
             repos.addFirst(m)
           }
+          def projectReposAllowed = true
           beforeSettings { settings ->
             preferMirror(settings.pluginManagement.repositories)
           }
+          settingsEvaluated { settings ->
+            def drm = settings.dependencyResolutionManagement
+            preferMirror(drm.repositories)
+            projectReposAllowed = drm.repositoriesMode.get() == RepositoriesMode.PREFER_PROJECT
+          }
           allprojects { p ->
             preferMirror(p.buildscript.repositories)
-            preferMirror(p.repositories)
+            if (projectReposAllowed) preferMirror(p.repositories)
           }
           GRADLE
           cat ~/.gradle/init.d/hada-mirror.gradle
