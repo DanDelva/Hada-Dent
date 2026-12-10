@@ -28,9 +28,9 @@ verificaron aquí**:
 - Imagen Docker del backend (CI la construye).
 - Migraciones sobre PostgreSQL (CI ejecuta `alembic upgrade head` contra PostgreSQL 17); se
   verificaron sobre SQLite.
-- Proveedores de IA reales (Ollama, llama.cpp, Anthropic): las pruebas usan un proveedor simulado
+- Proveedores de IA reales (Ollama, llama.cpp): las pruebas usan un proveedor simulado
   que valida el contrato (contexto, fuentes, cuota, errores).
 
 Sí se verificó: `dart analyze`, `flutter test` (todas las pantallas en 1280 px y 390 px sin red ni
-IA), `flutter build web` probado en Chromium, `pytest` del backend y `alembic upgrade head` en
+IA), `flutter build web` probado en Chromium (incluido el modo sin conexión), `pytest` del backend y `alembic upgrade head` en
 SQLite.

@@ -6,7 +6,9 @@ import pytest
 from app.ai import providers
 from app.ai.extract import chunk_text, extract_pages
 from app.ai.rag import bm25, tokenize
-from app.config import get_settings
+from pydantic import ValidationError
+
+from app.config import Settings, get_settings, is_local_url
 from app.routers.ai import parse_json
 from tests.conftest import auth, register
 
@@ -110,8 +112,15 @@ def test_rag_helpers():
 
 def test_provider_factory_defaults():
     assert isinstance(providers.get_provider(), providers.NoProvider)
-    s = get_settings().model_copy(update={"ai_provider": "anthropic", "anthropic_api_key": ""})
-    p = providers.AnthropicProvider(s)
-    assert p.available()[0] is False
-    with pytest.raises(providers.ProviderUnavailable):
-        p.complete("s", [providers.Msg("user", "hola")])
+
+    # Solo IA local y gratuita: se rechazan URLs de servicios en internet.
+    for url in ["http://localhost:11434", "http://127.0.0.1:8080/v1", "http://ollama:11434",
+                "http://192.168.1.20:8080/v1", "http://host.docker.internal:8080/v1", "http://mi-pc.local:11434", "http://[::1]:11434"]:
+        assert is_local_url(url), url
+    for url in ["https://api.openai.com/v1", "https://api.groq.com/openai/v1", "https://ollama.com",
+                "http://8.8.8.8:8080", "http://[2001:4860::8888]:80", "no-es-url"]:
+        assert not is_local_url(url), url
+    with pytest.raises(ValidationError):
+        Settings(openai_base_url="https://api.openai.com/v1")
+    with pytest.raises(ValidationError):
+        Settings(ai_provider="anthropic")

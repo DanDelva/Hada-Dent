@@ -105,7 +105,7 @@ proyecto), usando los anteriores como referencia.
 | Ollama (https://ollama.com) | MIT | OSS, local | ✅ Proveedor `ollama` del backend (perfil opcional de Docker Compose) |
 | llama.cpp (https://github.com/ggml-org/llama.cpp) | MIT | OSS, local | ✅ Cubierto por el proveedor `openai_compatible` (`llama-server` expone API compatible) |
 | Modelos GGUF (p. ej. Qwen, Llama, Gemma) | Varía por modelo (Apache-2.0, licencias comunitarias) | — | ⚠️ Verificar la licencia del modelo elegido; no se empaqueta ninguno |
-| API Anthropic / OpenAI / otros | Comercial con cuota | Freemium/Comercial | ✅ Opcional por variable de entorno; **nunca** desde el frontend |
+| API Anthropic / OpenAI / otros | Comercial con cuota | Freemium/Comercial | ❌ Descartado: el proyecto es de uso personal y debe ser 100 % gratuito. Solo IA local (Ollama / llama.cpp) |
 | pgvector | PostgreSQL License | OSS | 🟡 Opcional para embeddings |
 | BM25 (implementación propia) | MIT del proyecto | OSS | ✅ Recuperación por defecto del RAG: funciona **sin** modelo de embeddings ni GPU |
 | ONNX Runtime | MIT | OSS | 🟡 Futuro: embeddings on-device |

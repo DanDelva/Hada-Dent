@@ -16,7 +16,7 @@
 ┌──────────┴──────────── Backend FastAPI (opcional) ─────────────────────────────────────────┐
 │ /auth  /sync/push /sync/pull  /ai/status /ai/chat /ai/generate  /documents  /community      │
 │ SQLAlchemy 2 + Alembic (PostgreSQL en producción, SQLite en desarrollo/pruebas)             │
-│ IA: none | ollama | openai_compatible (llama.cpp, vLLM…) | anthropic — claves solo en env  │
+│ IA gratuita y local: none | ollama | openai_compatible (llama.cpp, LM Studio) — sin APIs de pago │
 │ RAG: extracción (PDF/DOCX/PPTX/TXT) → fragmentos → BM25 → respuesta con fuentes             │
 └─────────────────────────────────────────────────────────────────────────────────────────────┘
 ```
@@ -83,8 +83,8 @@ Se evaluó usar Firebase del usuario como backend. Decisión: **híbrida**.
   Si el usuario tiene documentos pero ninguno es pertinente, responde que no hay información
   suficiente **sin** llamar al modelo.
 - Proveedores intercambiables (`backend/app/ai/providers.py`): Ollama y llama.cpp/vLLM
-  (OpenAI-compatible) para IA local y gratuita; Anthropic opcional. Las claves se leen
-  **solo** de variables de entorno del servidor.
+  (OpenAI-compatible) para IA local y gratuita. **No hay integración con APIs de pago** y la
+  configuración rechaza URLs que no sean de tu equipo o tu red local.
 - Cuota diaria por usuario (`AI_DAILY_QUOTA`) → estado *Límite de uso* (HTTP 429).
 
 ## Backend

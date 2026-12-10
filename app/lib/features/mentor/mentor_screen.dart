@@ -252,7 +252,7 @@ class _MentorScreenState extends ConsumerState<MentorScreen> {
         if (ai.message != null) Padding(padding: const EdgeInsets.all(12), child: Text(ai.message!)),
         const Padding(
           padding: EdgeInsets.all(12),
-          child: Text('La IA es opcional. Las claves de los proveedores se guardan solo en el servidor. '
+          child: Text('La IA es opcional y gratuita: funciona con modelos locales (Ollama o llama.cpp) en tu propio equipo. '
               'Si la IA falla, el resto de la app sigue funcionando y el Mentor responde con búsqueda local.'),
         ),
         Row(children: [

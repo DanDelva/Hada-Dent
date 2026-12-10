@@ -8,6 +8,9 @@ portafolio y un Mentor IA **opcional**.
 > **Principio rector: la IA nunca bloquea la app.** Todo se guarda primero en el dispositivo
 > (SQLite) y funciona sin conexión y sin IA. La nube (FastAPI propio o Firebase) y la IA son
 > complementos que se pueden apagar en cualquier momento.
+>
+> **Uso personal y 100 % gratuito**: sin APIs de pago, sin tarjeta en Firebase, IA solo local.
+> Ver [`docs/USO_GRATUITO.md`](docs/USO_GRATUITO.md).
 
 ## Estructura del repositorio
 
@@ -43,6 +46,7 @@ Dent (FastAPI)* o *Firebase*. Detalles en [`docs/INSTALL.md`](docs/INSTALL.md).
 
 ## Documentación
 
+- [Uso personal 100 % gratuito](docs/USO_GRATUITO.md): cómo usarla sin ningún cobro.
 - [Arquitectura](docs/ARCHITECTURE.md): local-first, motor de sincronización, capa de IA.
 - [Instalación y despliegue](docs/INSTALL.md): app, backend con Docker/PostgreSQL, Firebase, IA local.
 - [Módulos](docs/MODULES.md): qué hace cada módulo y cómo funciona sin IA.
@@ -55,8 +59,8 @@ Dent (FastAPI)* o *Firebase*. Detalles en [`docs/INSTALL.md`](docs/INSTALL.md).
   paginación), lógica de módulos y recorrido de **todas las pantallas** sin red ni IA en escritorio
   (1280 px) y móvil (390 px).
 - `dart analyze`: sin observaciones.
-- `flutter build web --no-web-resources-cdn`: compila; probado en Chromium (onboarding, panel y
-  persistencia tras recargar).
+- `flutter build web --no-web-resources-cdn`: compila; probado en Chromium (onboarding, panel,
+  persistencia tras recargar y **funcionamiento sin conexión** gracias a `web/hada_sw.js`).
 - Backend: `pytest` (auth, rotación de tokens, sincronización idempotente y conflictos, IA con RAG y
   cuota, documentos, comunidad, tokens de Firebase) y `alembic upgrade head` sobre SQLite.
 

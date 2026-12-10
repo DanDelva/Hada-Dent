@@ -90,11 +90,10 @@ docker compose exec ollama ollama pull llama3.2
 | `REGISTRATION_CODE` | Si se define, el registro exige este código institucional |
 | `TEACHER_CODE` | Código que otorga rol docente al registrarse |
 | `FIREBASE_PROJECT_ID` | Acepta ID tokens de Firebase Auth de ese proyecto |
-| `AI_PROVIDER` | `none` · `ollama` · `openai_compatible` · `anthropic` |
+| `AI_PROVIDER` | `none` · `ollama` · `openai_compatible` (solo servidores locales) |
 | `AI_DAILY_QUOTA` | Consultas de IA por usuario y día |
 | `OLLAMA_URL`, `OLLAMA_MODEL` | IA local con Ollama |
 | `OPENAI_BASE_URL`, `OPENAI_API_KEY`, `OPENAI_MODEL` | Servidores compatibles (llama.cpp `llama-server`, vLLM, LM Studio) |
-| `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL`, `ANTHROPIC_EFFORT` | Proveedor opcional de pago |
 
 El primer usuario registrado se convierte en **administrador**.
 

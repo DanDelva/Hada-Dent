@@ -1,7 +1,8 @@
 """Capa de abstracción de proveedores de IA.
 
-Las claves viven solo en variables de entorno del servidor. Cambiar de
-proveedor no afecta a la app ni al resto del backend.
+Solo proveedores gratuitos que corren en tu equipo o tu red (Ollama,
+llama.cpp, LM Studio, vLLM). No hay integración con APIs de pago, de modo que
+la IA nunca puede generar cobros. Cambiar de proveedor no afecta a la app.
 """
 from __future__ import annotations
 
@@ -83,7 +84,10 @@ class OllamaProvider:
 
 
 class OpenAICompatibleProvider:
-    """Cualquier servidor con API compatible (llama.cpp server, vLLM, LM Studio…)."""
+    """Servidor local con API compatible (llama.cpp server, vLLM, LM Studio…).
+
+    La URL se valida en la configuración: solo localhost o red privada.
+    """
 
     def __init__(self, s: Settings):
         self.base = s.openai_base_url.rstrip("/")
@@ -120,56 +124,6 @@ class OpenAICompatibleProvider:
             raise ProviderUnavailable(f"Proveedor compatible: {e.__class__.__name__}") from e
 
 
-class AnthropicProvider:
-    """Claude mediante el SDK oficial `anthropic` (opcional, de pago por uso)."""
-
-    def __init__(self, s: Settings):
-        self.key = s.anthropic_api_key
-        self.model = s.anthropic_model
-        self.effort = s.anthropic_effort
-        self.timeout = s.ai_timeout_seconds
-        self.name = f"anthropic:{self.model}"
-        self._client = None
-
-    def _c(self):
-        if self._client is None:
-            import anthropic
-
-            self._client = anthropic.Anthropic(api_key=self.key, timeout=self.timeout, max_retries=2)
-        return self._client
-
-    def available(self) -> tuple[bool, str]:
-        if not self.key:
-            return False, "Falta ANTHROPIC_API_KEY en el servidor."
-        return True, ""
-
-    def complete(self, system, messages, *, max_tokens=2048, json_mode=False) -> str:
-        import anthropic
-
-        if not self.key:
-            raise ProviderUnavailable("Falta ANTHROPIC_API_KEY")
-        try:
-            # Respaldo del lado del servidor si el modelo declina por políticas.
-            r = self._c().beta.messages.create(
-                model=self.model,
-                max_tokens=max(max_tokens, 4096),
-                system=system,
-                messages=[{"role": m.role, "content": m.content} for m in messages],
-                output_config={"effort": self.effort},
-                betas=["server-side-fallback-2026-07-01"],
-                fallbacks="default",
-            )
-        except anthropic.RateLimitError as e:
-            raise ProviderUnavailable("Límite de uso del proveedor alcanzado") from e
-        except anthropic.APIStatusError as e:
-            raise ProviderUnavailable(f"Proveedor respondió {e.status_code}") from e
-        except anthropic.APIConnectionError as e:
-            raise ProviderUnavailable("Sin conexión con el proveedor") from e
-        if r.stop_reason == "refusal":
-            raise ProviderRefused("El proveedor declinó responder esta solicitud.")
-        return "".join(b.text for b in r.content if b.type == "text")
-
-
 _cache: dict[str, AIProvider] = {}
 
 
@@ -181,7 +135,6 @@ def get_provider(s: Settings | None = None) -> AIProvider:
         "none": lambda: NoProvider(),
         "ollama": lambda: OllamaProvider(s),
         "openai_compatible": lambda: OpenAICompatibleProvider(s),
-        "anthropic": lambda: AnthropicProvider(s),
     }[s.ai_provider]()
     _cache[s.ai_provider] = p
     return p

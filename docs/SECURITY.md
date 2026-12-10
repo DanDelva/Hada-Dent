@@ -18,9 +18,10 @@
   constante y espera progresiva tras 5 intentos fallidos.
 
 ## Claves y secretos
-- **Ninguna clave de API en el frontend.** Las claves de proveedores de IA viven solo en variables
-  de entorno del servidor (`backend/.env`, excluido del repositorio; plantilla sin valores en
-  `.env.example`).
+- **Ninguna clave de API en el frontend** y **ninguna API de IA de pago**: el backend solo admite
+  IA local (Ollama/llama.cpp) en tu equipo o red; la configuración rechaza URLs de internet.
+  Las variables del servidor viven en `backend/.env`, excluido del repositorio (plantilla sin
+  valores en `.env.example`).
 - Los tokens de sesión de la app se guardan con `flutter_secure_storage`.
 - La *Web API key* de Firebase que introduce el usuario identifica el proyecto (no es secreta);
   el acceso está protegido por Firebase Auth y `firebase/firestore.rules`.

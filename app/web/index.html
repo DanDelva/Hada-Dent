@@ -54,5 +54,11 @@
     * https://docs.flutter.dev/platform-integration/web/initialization
   -->
   <script src="flutter_bootstrap.js" async></script>
+  <script>
+    // Caché sin conexión (ver hada_sw.js).
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => navigator.serviceWorker.register('hada_sw.js').catch(() => {}));
+    }
+  </script>
 </body>
 </html>

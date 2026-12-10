@@ -1,0 +1,90 @@
+# Uso personal 100 % gratuito
+
+HaDa Dent está pensado para **una sola persona** y para que **nunca genere cobros**. Todo lo que
+usa es gratuito y de código abierto, o un plan gratuito que **no pide tarjeta**.
+
+## Regla de oro
+
+| ✅ Haz | ❌ No hagas |
+|---|---|
+| Usa Firebase en el plan **Spark** (gratis, sin tarjeta) | No actives el plan **Blaze** ni vincules una cuenta de facturación en Google Cloud |
+| Instala la APK directamente en tu Android | No publiques en Google Play (cuesta USD 25 de registro) |
+| En iPhone, usa la versión web ("Agregar a pantalla de inicio") | No pagues el Apple Developer Program |
+| Usa IA local (Ollama o llama.cpp en tu computadora) | No conectes APIs de IA de pago (el backend ya las rechaza) |
+| Ejecuta el backend, si lo necesitas, en tu propia computadora | No contrates servidores, dominios ni bases de datos en la nube |
+
+## Opción 1 — Solo la app (recomendada, sin configurar nada)
+
+Todo funciona sin internet y sin cuenta: organizador, ENDOLIMPRO, simulación, estudio, odontograma,
+expedientes, inventario, materiales, reportes y Mentor con búsqueda local.
+
+- **Respaldo**: Perfil → Ajustes → Copia de seguridad → *Exportar* (archivo JSON). Guárdalo en tu
+  Google Drive / correo personal. Para pasar los datos a otro dispositivo, *Importar*.
+- **Costo: $0.**
+
+## Opción 2 — Sincronizar tus dispositivos con Firebase (gratis)
+
+Útil si usas la app en el celular y en la computadora.
+
+1. Crea el proyecto en la consola de Firebase **sin** agregar tarjeta (queda en plan Spark).
+2. Habilita Authentication → Correo/contraseña y crea Firestore (ver `docs/INSTALL.md`).
+3. Publica `firebase/firestore.rules`.
+4. En la app: Perfil → Cuenta y sincronización → Firebase.
+
+Límites del plan Spark (según la página de precios de Firebase, revisa por si cambian): 50 000
+lecturas y 20 000 escrituras de Firestore **por día**, 1 GiB almacenado; Hosting 10 GB de
+almacenamiento y 360 MB/día de transferencia. Una persona usa una fracción mínima: la app
+sincroniza cada 3 minutos solo los cambios, y las imágenes y PDF no se suben.
+
+**Sin tarjeta no hay forma de que te cobren**: si algún día se alcanzara un límite, el servicio se
+pausa hasta el día siguiente y la app sigue funcionando sin conexión con tus datos locales.
+
+> Si Firebase te ofrece "actualizar a Blaze" (por ejemplo para Storage o Functions): **no lo
+> hagas**; HaDa Dent no usa esos servicios.
+
+## Opción 3 — Mentor con IA local (gratis, en tu computadora)
+
+Requiere una computadora con ~8 GB de RAM o más. Nada sale de tu equipo.
+
+```bash
+# 1. Instala Ollama (https://ollama.com, gratuito) y descarga un modelo:
+ollama pull llama3.2
+
+# 2. Backend en modo personal (SQLite, sin Docker ni PostgreSQL):
+cd backend
+python3 -m venv .venv && . .venv/bin/activate
+pip install -r requirements.txt
+cat > .env <<'EOF'
+AI_PROVIDER=ollama
+OLLAMA_URL=http://localhost:11434
+OLLAMA_MODEL=llama3.2
+REGISTRATION_CODE=pon-aqui-una-frase-tuya
+EOF
+uvicorn app.main:app --host 0.0.0.0 --port 8000
+```
+
+3. En la app: Perfil → Ajustes → Inteligencia artificial → Servidor = `http://IP-de-tu-PC:8000`
+   (desde el celular, ambos en la misma red Wi-Fi). Inicia sesión en *Cuenta* con la opción
+   *Servidor HaDa Dent*.
+
+- `REGISTRATION_CODE` evita que otra persona de tu red cree cuentas; tú eres el único usuario y
+  administrador.
+- El backend **solo acepta** servidores de IA en tu equipo o red local; una URL de internet
+  (p. ej. una API de pago) se rechaza al iniciar.
+- Cuando la computadora está apagada, la app sigue funcionando y el Mentor usa búsqueda local.
+
+## Instalar la app sin pagar
+
+- **Android**: cada vez que subes cambios a GitHub, el flujo de CI genera `hada-dent-apk-debug`
+  (pestaña *Actions* → ejecución → *Artifacts*). Descárgalo, descomprímelo e instala la APK
+  permitiendo "orígenes desconocidos". O compílala en tu PC con `flutter build apk --release`.
+- **iPhone/iPad**: abre la versión web (Firebase Hosting gratuito o tu PC) y usa *Compartir →
+  Agregar a pantalla de inicio*. Funciona sin conexión una vez cargada.
+- **Computadora**: `flutter build windows|macos|linux` o la versión web.
+
+## GitHub
+
+El repositorio es **público**, así que GitHub Actions es gratuito sin límite de minutos en
+ejecutores estándar. Si algún día lo haces privado, el plan Free incluye 2 000 minutos al mes y,
+mientras no configures un método de pago con límite de gasto mayor a $0, no hay cobros (las
+ejecuciones simplemente se detienen). Nunca subas `.env` ni claves: `.gitignore` ya lo impide.

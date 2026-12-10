@@ -101,7 +101,7 @@ class SettingsScreen extends ConsumerWidget {
             const ListTile(
               dense: true,
               leading: Icon(Icons.lock_outline_rounded),
-              title: Text('Las claves de los proveedores de IA viven solo en el servidor. La app nunca las almacena.'),
+              title: Text('Solo IA local y gratuita (Ollama o llama.cpp en tu equipo). Sin APIs de pago ni claves en la app.'),
             ),
           ]),
         ),
