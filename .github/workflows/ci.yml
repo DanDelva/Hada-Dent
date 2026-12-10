@@ -50,6 +50,28 @@ jobs:
           channel: stable
           cache: true
       - run: flutter pub get
+      # Maven Central limita a veces las descargas desde GitHub (HTTP 429). Se usa
+      # primero el espejo público de Google; Maven Central sigue como respaldo.
+      - name: Espejo de Maven Central
+        working-directory: .
+        run: |
+          mkdir -p ~/.gradle/init.d
+          cat > ~/.gradle/init.d/hada-mirror.gradle <<'GRADLE'
+          def mirrorUrl = 'https://maven-central.storage-download.googleapis.com/maven2/'
+          def preferMirror = { RepositoryHandler repos ->
+            def m = repos.maven { url = mirrorUrl; name = 'GoogleMavenCentralMirror' }
+            repos.remove(m)
+            repos.addFirst(m)
+          }
+          beforeSettings { settings ->
+            preferMirror(settings.pluginManagement.repositories)
+          }
+          allprojects { p ->
+            preferMirror(p.buildscript.repositories)
+            preferMirror(p.repositories)
+          }
+          GRADLE
+          cat ~/.gradle/init.d/hada-mirror.gradle
       # Clave de firma estable (opcional). Ver docs/USO_GRATUITO.md → "Firma del APK".
       - name: Clave de firma
         env:
@@ -71,7 +93,7 @@ jobs:
           for i in 1 2 3; do
             flutter build apk --release && break
             [ "$i" = 3 ] && exit 1
-            echo "Reintentando en $((i * 30)) s…"; sleep $((i * 30))
+            echo "Reintentando en $((i * 90)) s…"; sleep $((i * 90))
           done
           mv build/app/outputs/flutter-apk/app-release.apk build/app/outputs/flutter-apk/HaDaDent.apk
       - uses: actions/upload-artifact@v4
