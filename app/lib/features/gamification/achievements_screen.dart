@@ -25,9 +25,9 @@ class AchievementsScreen extends ConsumerWidget {
               padding: const EdgeInsets.all(16),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Row(children: [
-                  Text('Nivel ${g.level}', style: t.headlineSmall?.copyWith(fontWeight: FontWeight.w800)),
-                  const Spacer(),
-                  Pill('Racha ${g.streak} días', color: HadaColors.amber),
+                  Expanded(child: Text('Nivel ${g.level}', style: t.headlineSmall?.copyWith(fontWeight: FontWeight.w800))),
+                  const SizedBox(width: 8),
+                  Flexible(child: Pill('Racha ${g.streak} días', color: HadaColors.amber)),
                 ]),
                 const SizedBox(height: 8),
                 LinearProgressIndicator(value: g.progress.clamp(0, 1), minHeight: 10, borderRadius: BorderRadius.circular(8)),

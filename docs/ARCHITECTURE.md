@@ -113,3 +113,19 @@ app/lib/
 
 Navegación: en móvil, barra inferior *Inicio · Aprender · Clínica · Mentor IA · Perfil*; en
 pantallas ≥ 900 px, barra lateral con accesos rápidos.
+
+## Diseño visual: "liquid glass"
+
+`app/lib/app/glass.dart` define el estilo de vidrio líquido:
+
+- **Fondo** de color suave (degradado + manchas difusas de la paleta HaDa Dent) pintado en
+  coordenadas de pantalla: cada página lleva su propio fondo, pero todas coinciden, así que se ve
+  como un único fondo fijo, y las transiciones no dejan ver la página anterior.
+- **Barra de navegación flotante** (móvil) y **panel lateral** (escritorio) de vidrio esmerilado
+  con desenfoque real; el elemento activo se marca con una "lente" de vidrio animada.
+- **Tarjetas, campos, chips y pestañas** translúcidos con borde de luz (brillo especular), botones
+  en forma de cápsula, hojas inferiores de vidrio.
+- Transición de páginas: fundido con leve escala; en iOS/macOS la nativa con gesto de volver
+  (`cupertino_ui`, BSD-3).
+- **Rendimiento**: el desenfoque (costoso) solo se usa en la barra, el panel lateral y las hojas;
+  las tarjetas usan translucidez sin desenfoque para que las listas largas sigan fluidas.

@@ -7,6 +7,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../../app/glass.dart';
 import '../db/database.dart';
 import '../db/entity_store.dart';
 import '../providers.dart';
@@ -57,7 +58,10 @@ Future<String?> pickImageBlob(BuildContext context, WidgetRef ref, {bool allowCa
   if (allowCamera) {
     src = await showModalBottomSheet<ImageSource>(
       context: context,
-      builder: (c) => SafeArea(
+      builder: (c) => Glass(
+        strong: true,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(30)),
+        child: SafeArea(
         child: Wrap(children: [
           ListTile(
               leading: const Icon(Icons.photo_camera_rounded),
@@ -68,7 +72,7 @@ Future<String?> pickImageBlob(BuildContext context, WidgetRef ref, {bool allowCa
               title: const Text('Galería / archivo'),
               onTap: () => Navigator.pop(c, ImageSource.gallery)),
         ]),
-      ),
+      )),
     );
     if (src == null) return null;
   }

@@ -6,6 +6,8 @@ import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hada_dent/app/router.dart';
+import 'package:hada_dent/app/theme.dart';
+import 'package:hada_dent/core/widgets/common.dart';
 import 'package:hada_dent/core/auth/session.dart';
 import 'package:hada_dent/core/db/database.dart';
 import 'package:hada_dent/core/providers.dart';
@@ -161,4 +163,27 @@ void main() {
     expect(find.text('Búsqueda local (sin IA)'), findsOneWidget);
     await close(tester, c, db);
   });
+
+  for (final b in Brightness.values) {
+    testWidgets('hoja de formulario de vidrio (${b.name})', (tester) async {
+      await tester.pumpWidget(MaterialApp(
+        theme: buildTheme(b),
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: Center(
+              child: FilledButton(
+                onPressed: () => showFormSheet<void>(context, title: 'Nueva tarea', builder: (_) => const TextField()),
+                child: const Text('Abrir'),
+              ),
+            ),
+          ),
+        ),
+      ));
+      await tester.tap(find.text('Abrir'));
+      await tester.pumpAndSettle();
+      expect(find.text('Nueva tarea'), findsOneWidget);
+      expect(find.byType(TextField), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
 }

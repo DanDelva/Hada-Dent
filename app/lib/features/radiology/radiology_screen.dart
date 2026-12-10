@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/glass.dart';
 import '../../app/theme.dart';
 import '../../core/db/entity_store.dart';
 import '../../core/providers.dart';
@@ -127,7 +128,7 @@ class RadiologyScreen extends ConsumerWidget {
       context: context,
       builder: (c) => StatefulBuilder(
         builder: (c, set) => Dialog.fullscreen(
-          child: Scaffold(
+          child: GlassBackdrop(child: Scaffold(
             appBar: AppBar(title: const Text('Comparar radiografías'), leading: IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.pop(c))),
             body: LayoutBuilder(builder: (context, cons) {
               final horizontal = cons.maxWidth > 700;
@@ -153,7 +154,7 @@ class RadiologyScreen extends ConsumerWidget {
               final children = [pane(a, (v) => a = v), const SizedBox(width: 8, height: 8), pane(b, (v) => b = v)];
               return Padding(padding: const EdgeInsets.all(8), child: horizontal ? Row(children: children) : Column(children: children));
             }),
-          ),
+          )),
         ),
       ),
     );

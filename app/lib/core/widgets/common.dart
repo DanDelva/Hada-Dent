@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/glass.dart';
 import '../../app/theme.dart';
 import '../db/entity_store.dart';
 import '../providers.dart';
@@ -69,11 +70,7 @@ class StatCard extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.all(14),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Container(
-              padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(10)),
-              child: Icon(icon, color: color, size: 20),
-            ),
+            IconBubble(icon: icon, color: color, size: 36),
             const SizedBox(height: 10),
             Text(value, style: t.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
             Text(label, style: t.bodySmall, maxLines: 2, overflow: TextOverflow.ellipsis),
@@ -110,12 +107,7 @@ class ModuleTile extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.all(14),
           child: Row(children: [
-            Container(
-              width: 44,
-              height: 44,
-              decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(12)),
-              child: Icon(icon, color: color),
-            ),
+            IconBubble(icon: icon, color: color),
             const SizedBox(width: 12),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -130,6 +122,30 @@ class ModuleTile extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Icono sobre una "gota" de vidrio de color.
+class IconBubble extends StatelessWidget {
+  const IconBubble({super.key, required this.icon, required this.color, this.size = 44});
+  final IconData icon;
+  final Color color;
+  final double size;
+  @override
+  Widget build(BuildContext context) => Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(size * 0.32),
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [color.withValues(alpha: 0.26), color.withValues(alpha: 0.10)],
+          ),
+          border: Border.all(color: Colors.white.withValues(alpha: 0.5), width: 0.8),
+          boxShadow: [BoxShadow(color: color.withValues(alpha: 0.22), blurRadius: 12, offset: const Offset(0, 4))],
+        ),
+        child: Icon(icon, color: color, size: size * 0.5),
+      );
 }
 
 /// Rejilla adaptable: 1 columna en móvil, más en tablet/escritorio.
@@ -199,7 +215,11 @@ class Pill extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-        decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(20)),
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: 0.14),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: color.withValues(alpha: 0.22), width: 0.8),
+        ),
         child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: color, fontSize: 11.5, fontWeight: FontWeight.w600)),
       );
 }
@@ -212,8 +232,8 @@ class DisclaimerBanner extends StatelessWidget {
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: HadaColors.amber.withValues(alpha: 0.10),
-          borderRadius: BorderRadius.circular(12),
+          color: HadaColors.amber.withValues(alpha: 0.12),
+          borderRadius: BorderRadius.circular(18),
           border: Border.all(color: HadaColors.amber.withValues(alpha: 0.4)),
         ),
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -262,23 +282,37 @@ void toast(BuildContext context, String msg) {
     ..showSnackBar(SnackBar(content: Text(msg), behavior: SnackBarBehavior.floating));
 }
 
-/// Hoja inferior con formulario adaptable a teclado.
+/// Hoja inferior de vidrio con formulario adaptable a teclado.
 Future<R?> showFormSheet<R>(BuildContext context, {required String title, required Widget Function(BuildContext) builder}) {
   return showModalBottomSheet<R>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
-    showDragHandle: true,
+    backgroundColor: Colors.transparent,
+    elevation: 0,
     constraints: const BoxConstraints(maxWidth: 640),
     builder: (c) => Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.of(c).viewInsets.bottom),
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-          Text(title, style: Theme.of(c).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
-          const SizedBox(height: 16),
-          builder(c),
-        ]),
+      child: Glass(
+        strong: true,
+        blur: 30,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(30)),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(20, 10, 20, 20),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+            Center(
+              child: Container(
+                width: 40,
+                height: 5,
+                margin: const EdgeInsets.only(bottom: 14),
+                decoration: BoxDecoration(color: Theme.of(c).colorScheme.onSurface.withValues(alpha: 0.25), borderRadius: BorderRadius.circular(3)),
+              ),
+            ),
+            Text(title, style: Theme.of(c).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
+            const SizedBox(height: 16),
+            builder(c),
+          ]),
+        ),
       ),
     ),
   );
