@@ -3,7 +3,7 @@
     "short_name": "HaDa Dent",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#2563EB",
+    "background_color": "#122845",
     "theme_color": "#2563EB",
     "description": "Plataforma académica local-first para estudiantes de odontología.",
     "orientation": "portrait-primary",

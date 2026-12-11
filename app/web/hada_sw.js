@@ -3,7 +3,7 @@
 // - Recursos pesados y estables (wasm, fuentes, íconos, assets): caché primero y
 //   actualización en segundo plano.
 // Solo cachea peticiones GET del mismo origen; nunca llamadas a APIs externas.
-const CACHE = 'hada-dent-v1';
+const CACHE = 'hada-dent-v2';
 const SHELL = ['./', 'index.html', 'flutter_bootstrap.js', 'main.dart.js', 'manifest.json', 'favicon.png'];
 
 self.addEventListener('install', (event) => {
