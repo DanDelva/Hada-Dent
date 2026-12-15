@@ -1,16 +1,16 @@
 {
   "app": "HaDa Dent",
-  "nota": "Avance del desarrollo. Lo lee el widget de iPhone: marca \"hecho\": true al terminar una meta; las pendientes van en orden de prioridad.",
+  "nota": "Avance del desarrollo. Lo lee el widget de iPhone: marca \"hecho\": true al terminar una meta. Las pendientes van en orden de prioridad; nombres de hasta 28 letras.",
   "metas": [
-    { "nombre": "Base local: datos, tema y navegación", "hecho": true },
+    { "nombre": "Base local: datos y tema", "hecho": true },
     { "nombre": "Módulos de aprendizaje", "hecho": true },
-    { "nombre": "Clínica con datos anonimizados", "hecho": true },
+    { "nombre": "Clínica anonimizada", "hecho": true },
     { "nombre": "Mentor IA local", "hecho": true },
     { "nombre": "Backend FastAPI", "hecho": true },
-    { "nombre": "Sincronización con Firebase (Spark)", "hecho": true },
+    { "nombre": "Sincronización con Firebase", "hecho": true },
     { "nombre": "Interfaz liquid glass", "hecho": true },
     { "nombre": "Inicio de sesión con Google", "hecho": true },
-    { "nombre": "Documentos desde Google Drive", "hecho": true },
+    { "nombre": "Documentos de Google Drive", "hecho": true },
     { "nombre": "Versión web en GitHub Pages", "hecho": true },
     { "nombre": "APK de Android en CI", "hecho": true },
     { "nombre": "Atlas 3D por capas", "hecho": true },
@@ -19,9 +19,9 @@
     { "nombre": "Icono de la app", "hecho": true },
     { "nombre": "Firma estable del APK", "hecho": false },
     { "nombre": "Registrar SHA-1 en Firebase", "hecho": false },
-    { "nombre": "Probar la web instalada en iPhone", "hecho": false },
+    { "nombre": "Probar la web en iPhone", "hecho": false },
     { "nombre": "Dentición temporal en 3D", "hecho": false },
-    { "nombre": "Texto de PDF en el dispositivo", "hecho": false },
-    { "nombre": "Revisión docente del contenido", "hecho": false }
+    { "nombre": "Leer PDF sin servidor", "hecho": false },
+    { "nombre": "Validación docente", "hecho": false }
   ]
 }
