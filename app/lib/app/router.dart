@@ -17,6 +17,7 @@ import '../features/focus/focus_screen.dart';
 import '../features/gamification/achievements_screen.dart';
 import '../features/hubs/hubs.dart';
 import '../features/instruments/instruments_screen.dart';
+import '../features/boards/boards_screen.dart';
 import '../features/library/drive_screen.dart';
 import '../features/library/library_screen.dart';
 import '../features/materials/materials_screen.dart';
@@ -109,6 +110,7 @@ final routerProvider = Provider<GoRouter>((ref) {
                     )),
               ]),
               _r('library', (_) => const LibraryScreen(), routes: [_r('drive', (_) => const DriveScreen())]),
+              _r('boards', (_) => const VisualBoardScreen()),
               _r('atlas3d', (_) => const AtlasHubScreen(), routes: [
                 _r('tooth/:fdi', (s) => ToothAtlasScreen(fdi: int.tryParse(s.pathParameters['fdi']!) ?? 36)),
                 _r('topic/:id', (s) => TopicScreen(topicId: s.pathParameters['id']!)),

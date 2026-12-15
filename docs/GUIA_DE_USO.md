@@ -25,6 +25,7 @@ Qué hace cada apartado de la app y cómo usarlo. La misma guía está dentro de
 - **Simulación preclínica.** Escenarios por nivel (principiante, intermedio, avanzado) con puntaje y retroalimentación; guarda tu historial de intentos.
 - **Estudio inteligente.** Tarjetas con repetición espaciada (SM-2), cuestionarios por tema o en modo examen, y notas de estudio.
 - **Biblioteca.** Guarda tus PDF, documentos y apuntes para leerlos sin conexión. Puedes importarlos desde el dispositivo o desde Google Drive (solo lectura) si iniciaste sesión con Google.
+- **Organizador visual.** Tableros de colores para acomodar a la vista tus documentos de la Biblioteca, tus notas de Estudio y las imágenes que subas (fotos del pizarrón, esquemas, modelos). Crea un tablero por materia, tema o examen con «Nuevo tablero». El botón «Agregar» sube imágenes (varias a la vez o con la cámara), un documento o una nota, y te deja elegir en qué tablero guardarlo; lo que no tiene tablero queda en la «Bandeja». Mantén pulsada una tarjeta y arrástrala a otro tablero, o usa su menú «⋯» para moverla, fijarla arriba, cambiarle el color, editarla o eliminarla. Arriba puedes filtrar por documentos, notas o imágenes, buscar y cambiar entre la vista en columnas y la de mosaico. Eliminar un tablero no borra sus tarjetas: vuelven a la Bandeja. Las imágenes se guardan solo en tu dispositivo; no subas fotos que identifiquen a un paciente.
 
 ## Clínica
 

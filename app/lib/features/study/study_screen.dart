@@ -305,7 +305,9 @@ class _NotesTab extends ConsumerWidget {
   }
 }
 
-Future<void> editNote(BuildContext context, WidgetRef ref, {required String kind, Doc? existing}) async {
+/// [extra] se agrega al guardar una nota nueva (p. ej. el tablero del
+/// Organizador visual). Al editar se conservan los campos que ya tenía.
+Future<void> editNote(BuildContext context, WidgetRef ref, {required String kind, Doc? existing, Map<String, dynamic>? extra}) async {
   final title = TextEditingController(text: '${existing?.data['title'] ?? ''}');
   final body = TextEditingController(text: '${existing?.data['body'] ?? ''}');
   final answer = TextEditingController(text: '${existing?.data['answer'] ?? ''}');
@@ -341,7 +343,8 @@ Future<void> editNote(BuildContext context, WidgetRef ref, {required String kind
           onPressed: () async {
             if (title.text.trim().isEmpty) return toast(c, 'Escribe un título');
             await ref.read(storeProvider).put(T.studyNote,
-                {'kind': kind, 'title': title.text.trim(), 'body': body.text, 'answer': answer.text}, id: existing?.id);
+                {...?existing?.data, 'kind': kind, 'title': title.text.trim(), 'body': body.text, 'answer': answer.text, ...?extra},
+                id: existing?.id);
             if (c.mounted) Navigator.pop(c);
           },
           child: const Text('Guardar'),

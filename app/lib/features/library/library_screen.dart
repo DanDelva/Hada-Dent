@@ -16,13 +16,13 @@ import '../../core/util/doc_text.dart';
 import '../../core/util/files.dart';
 import '../../core/widgets/common.dart';
 
-const _allowed = ['pdf', 'txt', 'md', 'docx', 'pptx', 'csv'];
+const libraryExtensions = ['pdf', 'txt', 'md', 'docx', 'pptx', 'csv'];
 const maxDocBytes = 25 * 1024 * 1024;
 
 /// Guarda un documento en la biblioteca local y extrae su texto para búsqueda.
 /// Si [driveId] coincide con un documento ya importado de Drive, lo actualiza.
 /// Devuelve `true` si se pudo extraer texto.
-Future<bool> saveLibraryDocument(WidgetRef ref, String name, Uint8List bytes, {String? driveId}) async {
+Future<bool> saveLibraryDocument(WidgetRef ref, String name, Uint8List bytes, {String? driveId, String? boardId}) async {
   final store = ref.read(storeProvider);
   final blobs = ref.read(blobStoreProvider);
   final existing = driveId == null
@@ -42,6 +42,7 @@ Future<bool> saveLibraryDocument(WidgetRef ref, String name, Uint8List bytes, {S
       'indexed': false,
       'tags': existing?.data['tags'] ?? <String>[],
       if (driveId != null) ...{'source': 'drive', 'driveId': driveId},
+      'boardId': ?boardId,
     },
     id: existing?.id,
   );
@@ -57,7 +58,7 @@ class LibraryScreen extends ConsumerWidget {
   const LibraryScreen({super.key});
 
   Future<void> _importFromDevice(BuildContext context, WidgetRef ref) async {
-    final f = await FilePicker.pickFile(type: FileType.custom, allowedExtensions: _allowed);
+    final f = await FilePicker.pickFile(type: FileType.custom, allowedExtensions: libraryExtensions);
     if (f == null) return;
     final bytes = await f.xFile.readAsBytes();
     if (bytes.length > maxDocBytes) {

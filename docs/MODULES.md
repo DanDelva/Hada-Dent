@@ -43,6 +43,12 @@ continuar, tarjetas por repasar, gasto del mes, XP y estado del Mentor IA.
 - **Biblioteca** (`library/`): importa PDF/DOCX/PPTX/TXT/MD (máx. 25 MB); extrae el texto
   (DOCX/PPTX/TXT en el dispositivo) para la búsqueda local; visor de PDF; indexado opcional en el
   servidor para el RAG.
+- **Organizador visual** (`boards/`): tableros de colores (tipo `board`, con nombre, color y
+  orden) que reúnen documentos de la Biblioteca, notas de Estudio e imágenes propias (tipo
+  `board_image`, guardadas como blobs locales de hasta 15 MB). Cada tarjeta solo guarda en su
+  registro el tablero (`boardId`), si está fijada y su color; lo que no tiene tablero o apunta a uno
+  borrado aparece en la Bandeja. Vista en columnas con arrastrar y soltar, o en mosaico; filtros
+  por tipo y búsqueda. Eliminar un tablero devuelve sus tarjetas a la Bandeja. Sin IA ni red.
 
 ## Clínica
 - **Odontograma** (`odontogram/`): dentición permanente, temporal o mixta; estados por superficie

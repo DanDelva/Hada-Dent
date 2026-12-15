@@ -46,6 +46,7 @@ Para sincronizar entre dispositivos, en **Perfil → Cuenta y sincronización** 
 Dent (FastAPI)* o *Firebase* (con correo y contraseña o **Continuar con Google**). Detalles en
 [`docs/INSTALL.md`](docs/INSTALL.md).
 La Biblioteca puede importar documentos directamente desde **Google Drive** (solo lectura).
+El **Organizador visual** acomoda tus documentos, notas e imágenes en tableros de colores.
 
 ## Documentación
 
@@ -62,9 +63,9 @@ La Biblioteca puede importar documentos directamente desde **Google Drive** (sol
 
 ## Estado verificado
 
-- `flutter test` (79 pruebas): almacenamiento, sincronización (convergencia, conflictos, reintentos,
+- `flutter test` (86 pruebas): almacenamiento, sincronización (convergencia, conflictos, reintentos,
   paginación), lógica de módulos, Atlas 3D (geometría de las 32 piezas con medidas de Wheeler,
-  raíces y conductos, 33 pasos de procedimientos, importación STL/OBJ/GLB, modo explorar) y recorrido de **todas las pantallas** sin red ni IA en escritorio
+  raíces y conductos, 33 pasos de procedimientos, importación STL/OBJ/GLB, modo explorar), Organizador visual (tableros, bandeja, mover y borrar) y recorrido de **todas las pantallas** sin red ni IA en escritorio
   (1280 px) y móvil (390 px).
 - `dart analyze`: sin observaciones.
 - `flutter build web --no-web-resources-cdn`: compila; probado en Chromium (onboarding, panel,

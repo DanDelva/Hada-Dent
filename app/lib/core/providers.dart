@@ -36,6 +36,11 @@ abstract final class T {
   static const studyNote = 'study_note';
   static const communityCache = 'community_cache';
 
+  /// Organizador visual: tableros e imágenes sueltas (los bytes de la imagen
+  /// viven en el dispositivo, como el resto de los archivos).
+  static const board = 'board';
+  static const boardImage = 'board_image';
+
   /// Modelos 3D importados (STL/OBJ): nunca se sincronizan.
   static const model3d = 'model_3d';
 

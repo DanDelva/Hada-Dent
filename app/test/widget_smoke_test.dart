@@ -106,6 +106,7 @@ void main() {
           '/learn/study/quiz',
           '/learn/library',
           '/learn/library/drive',
+          '/learn/boards',
           '/learn/atlas3d',
           '/learn/atlas3d/tooth/36',
           '/learn/atlas3d/tooth/21',
@@ -292,6 +293,41 @@ void main() {
     expect(docs.single.data['driveId'], 'doc-1');
     expect(docs.single.data['source'], 'drive');
     expect(find.textContaining('en tu biblioteca'), findsOneWidget);
+    await close(tester, c, db);
+  });
+
+  testWidgets('el Organizador visual muestra tableros y mueve tarjetas', (tester) async {
+    final (c, db) = await boot(tester, size: const Size(1280, 900));
+    final store = c.read(storeProvider);
+    final board = (await tester.runAsync(() => store.put(T.board, {'name': 'Parcial 2', 'order': 0, 'color': 0xFF7C3AED})))!;
+    final note = (await tester.runAsync(() => store.put(T.studyNote, {'kind': 'summary', 'title': 'Caries rampante', 'body': 'Factores de riesgo'})))!;
+    Future<void> settle() async {
+      for (var i = 0; i < 5; i++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 40)));
+        await tester.pump(const Duration(milliseconds: 150));
+      }
+    }
+
+    c.read(routerProvider).go('/learn/boards');
+    await settle();
+    expect(find.text('Bandeja'), findsOneWidget);
+    expect(find.text('Parcial 2'), findsOneWidget);
+    expect(find.text('Caries rampante'), findsOneWidget);
+
+    final card = find.ancestor(of: find.text('Caries rampante'), matching: find.byType(InkWell)).first;
+    await tester.tap(find.descendant(of: card, matching: find.byTooltip('Opciones')));
+    await settle();
+    await tester.tap(find.text('Mover a…'));
+    await settle();
+    await tester.tap(find.widgetWithText(ListTile, 'Parcial 2'));
+    await settle();
+    final moved = await tester.runAsync(() => store.get(note.id));
+    expect(moved!.data['boardId'], board.id);
+    expect(moved.data['body'], 'Factores de riesgo');
+
+    await tester.tap(find.byTooltip('Ver en mosaico'));
+    await settle();
+    expect(find.text('Caries rampante'), findsOneWidget);
     await close(tester, c, db);
   });
 }

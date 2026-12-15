@@ -45,6 +45,7 @@ class LearnHub extends ConsumerWidget {
           ModuleTile(title: 'Simulación preclínica', subtitle: 'Escenarios por nivel con puntaje y retroalimentación', icon: Icons.sports_esports_rounded, route: '/learn/simulations', color: HadaColors.violet),
           ModuleTile(title: 'Estudio inteligente', subtitle: 'Flashcards con repetición espaciada, cuestionarios y notas', icon: Icons.school_rounded, route: '/learn/study', color: HadaColors.amber),
           ModuleTile(title: 'Biblioteca', subtitle: 'Tus PDF y apuntes, disponibles sin conexión', icon: Icons.local_library_rounded, route: '/learn/library', color: HadaColors.pink),
+          ModuleTile(title: 'Organizador visual', subtitle: 'Tableros con tus documentos, notas e imágenes', icon: Icons.dashboard_customize_rounded, route: '/learn/boards', color: HadaColors.violet),
           ModuleTile(title: 'Radiología', subtitle: 'Visor, anotaciones y autoevaluación', icon: Icons.blur_on_rounded, route: '/clinic/radiology', color: HadaColors.navy),
           ModuleTile(title: 'Enfoque y ergonomía', subtitle: 'Pomodoro, temporizadores y pausas posturales', icon: Icons.timer_rounded, route: '/focus', color: HadaColors.green),
           ModuleTile(title: 'Calculadoras', subtitle: 'Promedios, calificaciones, presupuestos y unidades', icon: Icons.calculate_rounded, route: '/calculators', color: HadaColors.blue),

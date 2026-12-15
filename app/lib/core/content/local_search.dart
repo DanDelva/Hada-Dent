@@ -126,6 +126,8 @@ const searchableTypes = <String, (String, String)>{
   T.radiograph: ('Radiografía', '/clinic/radiology'),
   T.portfolio: ('Portafolio', '/clinic/portfolio'),
   T.document: ('Documento', '/learn/library'),
+  T.boardImage: ('Imagen', '/learn/boards'),
+  T.board: ('Tablero', '/learn/boards'),
   T.odontogram: ('Odontograma', '/clinic/odontogram'),
 };
 
